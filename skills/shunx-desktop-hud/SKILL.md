@@ -45,3 +45,10 @@ await desktop.click({ target: "@s12:e4" });
 ## Autoactualización de Skill
 
 Al completar tareas relevantes en este dominio, actualiza este skill en estilo **ADD-first** (agrega hechos verificados, refs/ops nuevas y la fecha `YYYY-MM-DD`; evita borrar reglas activas sin reemplazo confirmado).
+
+- **2026-12-25 (Phase 2 - AGY & Gemini App Icon/HUD Repair):**
+  - `PulseConfigManager.cs` y `src/plus/pulse-x/service-client.mjs`: migracion limpia a `SakiroHost\shunx-config.json` sin heredar `hud_enabled: false` obsoleto de `ZulvakoHost\pulse-config.json`; `notifyHudStateBestEffort` acepta tanto `snake_case` como `camelCase`.
+  - `HudAssets.cs`: los PNG redisenados de `Assets/icons/*.png` tienen prioridad sobre `Assets/icons3d/*.png`; alias explicitos (`done->tasks`, `gemini_star->gemini`, `vision_camera->vision`, `code->pencil`, `video->camera_live`); `GetLoadedIconKeys()` expone `loaded_icons_count` en `/health` (48 iconos verificados).
+  - `AntigravityActivityWatcher.cs`: `UnwrapJsonArg` desenvuelve argumentos JSON doblemente codificados de `transcript.jsonl` (`update_steps`, `invoke_subagent`, `manage_subagents`, `run_workflow`, `swarm`), TTL acotado (5 min workflows) y parser de `SYSTEM_MESSAGE` (`finished with result:`, `failed with result:`, `Task id`).
+  - `CompactHudRenderer.cs` + `GeminiHudController.cs` + `AgyHudController.cs`: render simultaneo lado a lado de iconos Gemini y AGY (nunca `else if`), sprites flotantes con glow radial suave (sin circulo negro opaco), subagentes Gemini ciclando `gemini_blue`/`gemini_purple`/`gemini_red`, `agy_icon` dinamico (`plan`/`swarm`/`antigravity`).
+  - Pruebas verificadas: `tests/shunx-icon-parity.test.mjs` (`4/4 PASS`), `dotnet publish` (.NET 10.0.405) en `services/shunx-service/bin/publish-next` + test en vivo loopback efimero (`DUAL_LANE_PASS: True`).

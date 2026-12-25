@@ -1,6 +1,6 @@
 ---
 name: blender-hd-mastery
-description: "Composable non-preset Blender 5.x authoring engine (BlenderEngine: 30 ops including calibrate_camera, audit_likeness, measured_edit with auto-rollback, params registry, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check, bmesh editing, and audit_quality >= 85). Use when: creating, editing, matching a reference image, sculpting, lighting, rigging, animating, auditing, or exporting any 3D model in Blender 5.x. Do NOT use when: editing non-3D code (use sakiro-agent-ops) or Remotion videos (use video-director-studio)."
+description: "Composable non-preset Blender 5.x authoring engine (BlenderEngine: 34 ops including export_for_roblox, generate_lods, auto_split_roblox, validate_roblox_rig, calibrate_camera, audit_likeness, measured_edit with auto-rollback, params registry, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check, bmesh editing, and audit_quality >= 85). Use when: creating, editing, matching a reference image, sculpting vehicles/modular cities, dither/NPR shaders, lighting, rigging, animating, auditing, or exporting to Roblox Studio. Do NOT use when: editing non-3D code (use sakiro-agent-ops) or Remotion videos (use video-director-studio)."
 ---
 
 # Blender HD Mastery (v2.1.0 - 30 Composable Ops + Measured Reference Loop)
@@ -55,3 +55,10 @@ Al completar tareas relevantes en este dominio, actualiza este skill en estilo *
   - `session_manager.py`: `load_params` / `set_params` (`params.json`).
   - Nuevas ops en `BlenderEngine` (`26 -> 30`): `calibrate_camera`, `audit_likeness`, `measured_edit` y `params`.
   - Mejoras verificadas en producción (`2026-12-25`): `reference_matcher.py` ahora aísla el sujeto en fotos con fondos/sombras grises usando `center_component` (descarta losas y sombras proyectadas); `style_pipelines.py::update_material()` propaga `base_color` a nodos `MIX`/`AMBIENT_OCCLUSION` enlazados y `roughness` a `MAP_RANGE`.
+- **2026-12-25 (Phase 3 - 34 Ops + Roblox Export/LOD Pipeline + X Research):**
+  - `src/plus/blender-engine.mjs` modularizado en barrel (47 LOC) sobre `core-ops.mjs`, `lookdev-export-ops.mjs` y `reference-ops.mjs` (`<= 308 LOC`).
+  - Nuevo `studio/scripts/blender_engine/roblox_export.py`: `auto_split_for_roblox` (`<= 10,000` tris rec / `20,000` cap Roblox), `generate_lod_chain` (`LOD0`/`LOD1`/`LOD2` con `DECIMATE` + `WEIGHTED_NORMAL`, sin `use_auto_smooth`), `validate_roblox_rig` (R15/R6), `prepare_pbr_textures_for_roblox` (`SurfaceAppearance` OpenGL normals, `<= 1024` rec / `4096` cap) y `export_for_roblox` (`1 stud = 0.28 m`, FBX `FBX_SCALE_UNITS` sin leaf bones o GLB `+Y Up`).
+  - `geometry_ops.py`: primitivas componibles `loft_body_panel`, `add_panel_gap_seam` (paneles/seams automotrices) y `create_modular_grid_kit` (arquitectura urbana `3.0-3.6 m/piso` con ventanas empotradas, pilastras y cornisas).
+  - `style_pipelines.py`: `dither_npr` (`ShaderToRGB` + noise dither + `ColorRamp`), recetas automotrices (`car_paint_clearcoat`, `automotive_glass` `IOR 1.52`, `headlight_optic`, `tire_rubber`, `brake_caliper_metal`) y urbanas (`urban_concrete_ao`, `facade_plaster_wear`).
+  - Nuevas ops (`30 -> 34`): `generate_lods`, `auto_split_roblox`, `validate_roblox_rig`, `export_for_roblox` (también en `blender.*` facade).
+  - Verificación real Blender 5.3.1 headless: fachada modular sin preset `audit_quality=100/100`, `LOD0=3300/LOD1=1484/LOD2=558`, `roundtrip_check passed=true`. Referencia: `docs/RESEARCH_X_BLENDER_ROBLOX_40PLUS.md` (48 posts verificados).

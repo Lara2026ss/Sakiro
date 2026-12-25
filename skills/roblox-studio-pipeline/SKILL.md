@@ -33,3 +33,12 @@ Use this skill for Roblox Studio automation via `roblox.*` inside Sakiro `execut
 ## Autoactualización de Skill
 
 Al completar tareas relevantes en este dominio, actualiza este skill en estilo **ADD-first** (agrega hechos verificados, APIs de Studio nuevas y la fecha `YYYY-MM-DD`; evita borrar reglas activas sin reemplazo confirmado).
+
+- **2026-12-25 (Phase 4 - AAA Domains, Human Luau & Official Creator Hub Specs):**
+  - Estandar obligatorio Luau humano (`--!strict`): cero banners o categorias estilo IA (`-- === SERVICES ===`, `-- #region`, `-- Category`, `-- [CONSTANTS]`), cero APIs deprecadas (`wait`, `spawn`, `delay`, `BodyVelocity`), desconexion limpia de `RBXScriptConnection`. Validador: `Luau.validate_human_style` (`studio/src/domains/roblox-core/luau-human-validator.mjs`).
+  - **Importador Blender -> Roblox:** `World.import_blender_package` y `Pipeline.import_blender_package` leen el manifiesto de `blender.exportForRoblox`, configuran `SurfaceAppearance` PBR (OpenGL normals, `<= 1024` rec / `4096` max), `CollisionFidelity` por rol (`Box`/`Hull`/`PreciseConvexDecomposition`), `RenderFidelity`, desactivan `CanTouch`/`CanQuery` en mallas decorativas y fijan `ModelStreamingMode`.
+  - **VFX en capas (`Effects`):** `create_vfx_layer_stack` (`FlipbookLayout` / `FlipbookSizeX` / `FlipbookSizeY`, `Beam`, `Trail`, `Highlight`, `PointLight`) y `scaffold_vfx_pool_module` (pooling y distance-culling).
+  - **Animaciones R15/R6 (`Rig`):** `create_keyframe_sequence` (R15 15 partes y R6 6 partes `Motor6D`), `setup_ik_control` (`IKControl`), `scaffold_spring_motion_module`.
+  - **UI responsiva (`UI`):** `create_flex_container` (`UIFlexItem`/`UIListLayout`), `create_canvas_group_card` (`CanvasGroup` + `UICorner` + `UIStroke`), `scaffold_ui_motion_module`.
+  - **Mundos/Autos AAA (`World`/`Playtest`):** `configure_streaming_world` (`StreamingEnabled`), `scaffold_vehicle_replication` (`UnreliableRemoteEvent` + `workspace:BulkMoveTo`, server-authoritative), `scaffold_parallel_actor_pool` (`Actor` + `task.desynchronize()` / `task.synchronize()`, sin `require()` en fase paralela), `audit_place_performance`.
+  - Verificacion oficial `2026-12-25`: `MeshPart` max 20,000 tris (10,000 rec, 4,000 UGC rigid); todos los handlers en `studio/plugin/ZulvakoRobloxBridge.lua` envueltos en `ChangeHistoryService:TryBeginRecording`. Referencia: `docs/RESEARCH_X_BLENDER_ROBLOX_40PLUS.md` (48 posts verificados).
