@@ -3,7 +3,7 @@ name: blender-hd-mastery
 description: "Composable non-preset Blender 5.x authoring engine (BlenderEngine: 34 ops including export_for_roblox, generate_lods, auto_split_roblox, validate_roblox_rig, calibrate_camera, audit_likeness, measured_edit with auto-rollback, params registry, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check, bmesh editing, and audit_quality >= 85). Use when: creating, editing, matching a reference image, sculpting vehicles/modular cities, dither/NPR shaders, lighting, rigging, animating, auditing, or exporting to Roblox Studio. Do NOT use when: editing non-3D code (use sakiro-agent-ops) or Remotion videos (use video-director-studio)."
 ---
 
-# Blender HD Mastery (v2.1.0 - 30 Composable Ops + Measured Reference Loop)
+# Blender HD Mastery (v2.2.0 - 34 Composable Ops + Stage-Gated Reference Loop)
 
 ## Stage 1: Trigger, Scope & Blender 5.x Hard Invariants
 
@@ -28,15 +28,21 @@ Use this skill for every 3D modeling, lookdev, reference reconstruction, rigging
 - Always visually inspect rendered previews (`read_file` locally, metrics + paths remotely) before declaring completion.
 - Use `scene_diff` and `export_roundtrip_check` before handing exported assets to `roblox-studio-pipeline` or external engines.
 
-## Stage 4: Mandatory Measured Reference-Matching Loop (Do NOT Rewrite Blindly!)
+## Stage 4: Mandatory Stage-Gated Reference-Matching Loop (No Tubes, No Rushing!)
 
-Whenever the user supplies a reference image or asks to match/improve an existing `.blend`:
+Whenever the user supplies reference images or asks to match/improve any 3D model:
 
-1. **Calibrate camera first:** run `calibrate_camera` against the reference image so every render uses the exact winning `(azimuth_deg, elevation_deg)` saved in `camera_calibration.json`.
-2. **Baseline likeness score:** run `audit_likeness` (scores `0..100`: Silhouette IoU `45%`, Aspect `15%`, Color match `25%`, 4-band zone profile `15%`). Inspect `worst_zone`, `ascii_diff`, and the 3-panel `likeness_compare.png`. Do **not** rely solely on `audit_quality` (which only checks topology/UVs).
-3. **Incremental edits with auto-rollback:** apply **one targeted change at a time** via `measured_edit` (`update_material`, `mesh_edit`, `modifier_stack`, or `object_transform`) over the existing `.blend`. Never regenerate the entire script from scratch just to tweak eyes, shoes, or color. `measured_edit` keeps the edit only when likeness improves and automatically rolls back on regressions.
-4. **Named parameters:** store tweakable dimensions/colors in `params` (`params.json`, e.g. `eye.arch_height`, `quill_upper.length`, `mat.blue_hex`) so edits remain small and repeatable.
-5. **Dual exit gate:** require BOTH `audit_quality` (`passed: true`, `score >= 85`, `non_manifold == 0`) AND `audit_likeness` (improving trend + visual comparison of `likeness_compare.png`).
+1. **No rushed one-shot scripts or stacked tubes/spheres:** NEVER write a monolithic script stacking UV spheres, cones, or loose tubular blades (`Subsurf` pillows) to imitate a continuous sculpted character or hero prop.
+   - For **organic / character / stylized** assets: build a **continuous base mesh** (direct polygon extrusion + loop-cuts, or Voxel Remesh + Smooth fusion) so head, cheeks, hair/quills, and limbs have no balloon seam artifacts.
+   - For **hard-surface / vehicles / architecture**: use continuous cross-section lofting, `BEVEL`, `WEIGHTED_NORMAL`, and real recessed seams/panels.
+2. **Clay blockout gate first (`01_blockout_clay.blend`, zero materials):**
+   - Build only primary silhouette proportions across ALL supplied reference angles (front, side, 3/4, back).
+   - Render neutral gray-clay previews (front, side, 3/4) with no floor/FX and inspect them with `read_file`. Do NOT advance to secondary details, textures, or materials until the clay silhouette matches cleanly.
+3. **Calibrate camera & baseline likeness score:** run `calibrate_camera` against the reference image so renders use the exact winning `(azimuth_deg, elevation_deg)` saved in `camera_calibration.json`. Then run `audit_likeness` (Silhouette IoU `45%`, Aspect `15%`, Color `25%`, 4-band zone profile `15%`). Do **not** rely solely on `audit_quality` (which only checks topology/UVs, not visual likeness).
+4. **Incremental edits with auto-rollback:** apply **one targeted change at a time** via `measured_edit` (`update_material`, `mesh_edit`, `modifier_stack`, or `object_transform`) over the existing `.blend`. Never regenerate the entire script from scratch just to tweak eyes, shoes, or color. `measured_edit` keeps the edit only when likeness improves and automatically rolls back on regressions.
+5. **Named parameters:** store tweakable dimensions/colors in `params` (`params.json`, e.g. `eye.arch_height`, `quill_upper.length`, `mat.blue_hex`) so edits remain small and repeatable.
+6. **Honest procedural ceiling check:** if an exact clone of a manually sculpted organic character still shows seam/proportion mismatches after 2 gray-clay passes, stop looping (`v10..v30`) and tell the user clearly to start from a real base mesh or Image-to-3D `.glb`/`.fbx` and use Blender 5.x for topology cleanup, proportions, PBR materials, rigging, and Roblox export.
+7. **Dual exit gate:** require BOTH `audit_quality` (`passed: true`, `score >= 85`, `non_manifold == 0`) AND `audit_likeness` (improving trend + multi-angle visual comparison across front/side/3Q).
 
 ## Autoactualización de Skill
 

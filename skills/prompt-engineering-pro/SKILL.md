@@ -15,7 +15,7 @@ Use this skill when designing technical prompts, release missions, subagent brie
 
 1. **Verify official docs & real code:** check actual APIs, Blender 5.x named sockets, ShunX ref syntax (`@s<snapId>:e<n>`), tool modes (`cloudflare` default 2-tool), flags, and file paths before writing constraints.
 2. **Route by domain (zero fluff, zero decoration):**
-   - **Blender 5.x HD (`BlenderEngine`):** metric scale, 3-tier detail, gray clay first, 26 composable ops (`scene_diff`, `inspect_node_graph`, `world_hdri_tune`, `diagnostic_orbit_capture`, `export_roundtrip_check`), `audit_quality >= 85`, and `AgX` final render.
+   - **Blender 5.x HD (`BlenderEngine`):** metric scale, 3-tier detail, stage-gated gray clay blockout FIRST (`01_blockout_clay.blend` inspected in front/side/3Q before materials; forbid one-shot scripts stacking spheres/tubes for organic reference models; state honest base-mesh/Image-to-3D fallback for exact sculpted character clones), 34 composable ops (including `calibrate_camera`, `audit_likeness`, `measured_edit`, `params`, `scene_diff`, `inspect_node_graph`, `world_hdri_tune`, `diagnostic_orbit_capture`, `export_roundtrip_check`, `export_for_roblox`, `generate_lods`, `auto_split_roblox`, `validate_roblox_rig`), `audit_quality >= 85`, and `AgX` final render.
    - **Roblox Studio:** `roblox.status()` first, server-authoritative anti-exploit checks, `export_roundtrip_check` before import.
    - **ShunX Desktop/Live Gaming:** `interactive_only: true`, versioned refs `@s<snapId>:e<n>`, perception before clicking, honest focus reporting.
    - **Technical / MCP:** Role & Runner, Hard Invariants, File Boundaries, Ordered Blocks, Verification & Report Schema.
