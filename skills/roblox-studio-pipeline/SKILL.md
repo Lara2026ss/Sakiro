@@ -28,6 +28,8 @@ Use this skill for Roblox Studio automation via `roblox.*` inside Sakiro `execut
 
 - Never hardcode local user directory paths in Luau scripts or pipeline configs.
 - Check `roblox.status()` before mutating the Studio DataModel.
+- **Anti-Stub & Real Transfer Gate:** Never export a throwaway `< 1,500` tri hero kit to disk and silently replace cities with black `BackdropBlock` boxes or asphalt puddles with flat cylinders. Check `get_permissions`; if `upload_directories` is empty, call `request_permission_change` so verified Blender `.glb`/`.fbx` + PBR `SurfaceAppearance` assets actually import into Studio.
+- **Depth Over Speed & Animation/Audio Hygiene:** Never rush all AAA pillars in one pass; pause for visual `screen_capture` verification after environment + hero asset import. Do not guess complex R15/R6 animations with hundreds of raw `CFrame.Angles` in Luau (use `generate_animation`, Blender FBX `validate_roblox_rig`, or verified assets + playback inspection). Verify audio IDs (`IsReady` / `TimeLength > 0`) in playtest.
 - Verify every exported `.glb` / `.fbx` exists, is non-empty, and passed `export_roundtrip_check`.
 
 ## Autoactualización de Skill
