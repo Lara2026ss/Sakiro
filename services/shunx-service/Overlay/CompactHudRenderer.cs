@@ -121,47 +121,64 @@ internal sealed class CompactHudRenderer : IDisposable
 
     private void RenderFloatingIcons(Graphics g, float centerX, GeminiHudController gemini, AgyHudController agy, bool showGemini, bool showAgy, bool burstSuppressed)
     {
+        var items = new List<(string kind, Color tint, float scale)>(6);
+
         if (showGemini)
         {
             var slots = gemini.GetFrontSlots();
-            int count = Math.Max(1, slots.Count);
-            float totalW = IconSize + (count - 1) * (SubIconSize + 6);
-            float startX = centerX - totalW * 0.5f;
-            float iconY = TopMargin;
-
-            InteractiveIconRect = new RectangleF(startX - 4, iconY - 2, totalW + 8, IconSize + 4);
-
-            string primaryKind = slots.Count > 0 ? slots[0].IconKind : gemini.IconKind;
-            float scale = (!burstSuppressed && slots.Count > 0) ? slots[0].SpringScale : 1f;
-            DrawIconOrb(g, startX, iconY, IconSize * scale, primaryKind, slots.Count > 0 ? slots[0].BadgeColor : Color.FromArgb(66, 133, 244));
-
-            float sx = startX + IconSize + 6;
-            for (int i = 1; i < slots.Count; i++)
+            if (slots.Count > 0)
             {
-                float ss = burstSuppressed ? 1f : slots[i].SpringScale;
-                DrawIconOrb(g, sx, TopMargin + 4, SubIconSize * ss, slots[i].IconKind, slots[i].BadgeColor);
-                sx += SubIconSize + 6;
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    float s = burstSuppressed ? 1f : slots[i].SpringScale;
+                    items.Add((slots[i].IconKind, slots[i].BadgeColor, s));
+                }
+            }
+            else
+            {
+                items.Add((gemini.IconKind, Color.FromArgb(66, 133, 244), 1f));
             }
         }
-        else if (showAgy)
+
+        if (showAgy)
         {
-            float iconX = centerX - IconSize * 0.5f;
-            InteractiveIconRect = new RectangleF(iconX - 4, TopMargin - 2, IconSize + 8, IconSize + 4);
-            DrawIconOrb(g, iconX, TopMargin, IconSize, "antigravity", Color.FromArgb(16, 185, 129));
+            string agyIcon = string.IsNullOrWhiteSpace(agy.IconKind) ? "antigravity" : agy.IconKind;
+            items.Add((agyIcon, Color.FromArgb(16, 185, 129), 1f));
+        }
+
+        if (items.Count == 0) return;
+
+        float totalW = IconSize + (items.Count - 1) * (SubIconSize + 6);
+        float startX = centerX - totalW * 0.5f;
+        InteractiveIconRect = new RectangleF(startX - 4, TopMargin - 2, totalW + 8, IconSize + 4);
+
+        float curX = startX;
+        for (int i = 0; i < items.Count; i++)
+        {
+            float baseSize = i == 0 ? IconSize : SubIconSize;
+            float yOffset = i == 0 ? TopMargin : TopMargin + 4;
+            DrawIconOrb(g, curX, yOffset, baseSize * items[i].scale, items[i].kind, items[i].tint);
+            curX += baseSize + 6;
         }
     }
 
     private void DrawIconOrb(Graphics g, float x, float y, float size, string iconKind, Color tint)
     {
-        using var glowBrush = new SolidBrush(Color.FromArgb(52, tint));
-        g.FillEllipse(glowBrush, x - 3, y - 3, size + 6, size + 6);
-        g.FillEllipse(_capsuleBrush, x, y, size, size);
-        g.DrawEllipse(_rimPen, x, y, size, size);
+        using (var glowPath = new GraphicsPath())
+        {
+            glowPath.AddEllipse(x - 4, y - 4, size + 8, size + 8);
+            using var pgb = new PathGradientBrush(glowPath)
+            {
+                CenterColor = Color.FromArgb(64, tint),
+                SurroundColors = new[] { Color.FromArgb(0, tint) }
+            };
+            g.FillEllipse(pgb, x - 4, y - 4, size + 8, size + 8);
+        }
 
         Bitmap bmp = HudAssets.GetIcon(iconKind);
         if (bmp != null)
         {
-            float pad = size * 0.18f;
+            float pad = size * 0.04f;
             g.DrawImage(bmp, x + pad, y + pad, size - pad * 2, size - pad * 2);
         }
     }

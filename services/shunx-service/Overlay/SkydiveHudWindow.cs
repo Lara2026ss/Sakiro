@@ -106,7 +106,7 @@ internal sealed class SkydiveHudWindow : IDisposable
             lock (_sync)
             {
                 bool suppressed = _burst.RecordEvent(burstHint);
-                if (isAgySource) _agy.ApplyState(state, label, agents, externalSteps, agentId);
+                if (isAgySource) _agy.ApplyState(state, label, agents, externalSteps, agentId, iconKind);
                 else
                 {
                     string norm = (state ?? "idle").Trim().ToLowerInvariant();
@@ -135,9 +135,12 @@ internal sealed class SkydiveHudWindow : IDisposable
                 burst_suppressed = _burst.IsSuppressed,
                 gemini_active = _gemini.IsActive,
                 gemini_slots = _gemini.SlotCount,
+                gemini_icon = _gemini.IconKind,
                 agy_visible = _agy.ShouldShow,
                 agy_steps_count = _agy.TotalCount,
                 agy_subagents_count = _agy.ActiveSubagentsCount,
+                agy_icon = _agy.IconKind,
+                loaded_icons_count = HudAssets.GetLoadedIconKeys().Length,
                 sound_muted = HudAudioMixer.IsMuted,
                 drawer_open = _drawerOpen,
                 display_affinity_applied = DisplayAffinityApplied,
@@ -256,7 +259,7 @@ internal sealed class SkydiveHudWindow : IDisposable
             bool gemDirty = _gemini.Tick(dt);
             bool agyDirty = _agy.Tick(dt);
             if (!_hudEnabled || (!_gemini.IsActive && !_agy.ShouldShow)) { HideWindow(); return; }
-            if (gemDirty || agyDirty || _isVisible) RenderAndPresent();
+            if (gemDirty || agyDirty) RenderAndPresent();
         }
     }
 

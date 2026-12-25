@@ -101,13 +101,20 @@ export function loadPulseConfig() {
   if (String(process.env.ZULVAKO_PULSE_HUD_MUTE || "").trim() === "1") defaults.hud_sound_enabled = false;
 
   const p = getPulseConfigPath();
-  const readPath = fs.existsSync(p) ? p : getLegacyPulseConfigPath();
+  const hasPrimary = fs.existsSync(p);
+  const readPath = hasPrimary ? p : getLegacyPulseConfigPath();
   try {
     if (fs.existsSync(readPath)) {
       const raw = JSON.parse(fs.readFileSync(readPath, "utf8"));
+      const hudEnabled =
+        hudEnv === "off" || hudEnv === "0" || hudEnv === "false"
+          ? false
+          : hasPrimary && typeof raw.hud_enabled === "boolean"
+            ? raw.hud_enabled
+            : defaults.hud_enabled;
       return {
         pulse_x_enabled: typeof raw.pulse_x_enabled === "boolean" ? raw.pulse_x_enabled : defaults.pulse_x_enabled,
-        hud_enabled: typeof raw.hud_enabled === "boolean" ? raw.hud_enabled : defaults.hud_enabled,
+        hud_enabled: hudEnabled,
         hud_sound_enabled: typeof raw.hud_sound_enabled === "boolean" ? raw.hud_sound_enabled : defaults.hud_sound_enabled,
         hud_animation_quality: raw.hud_animation_quality === "balanced" ? "balanced" : "ultra",
         hud_hotkey: typeof raw.hud_hotkey === "string" && raw.hud_hotkey.trim() ? raw.hud_hotkey.trim() : defaults.hud_hotkey,
@@ -288,29 +295,25 @@ export async function ensurePulseXService() {
   return _ensurePulsePromise;
 }
 
-export async function notifyHudStateBestEffort(
-  state,
-  label,
-  {
-    isRemote = false,
-    source = "",
-    sourceClient = "",
-    agentId = "",
-    role = "",
-    parentSessionId = "",
-    burstHint = null,
-    hwnd = 0,
-    ttlMs = 15000,
-    icon = "",
-    agents = 1,
-    pillHidden = null,
-    stayStandby = null,
-    standbyMs = null,
-    ensureRunning = false,
-    steps = null,
-    thoughts = null,
-  } = {}
-) {
+export async function notifyHudStateBestEffort(state, label, opts = {}) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const isRemote = Boolean(o.isRemote ?? o.is_remote ?? false);
+  const source = o.source ?? "";
+  const sourceClient = o.sourceClient ?? o.source_client ?? "";
+  const agentId = o.agentId ?? o.agent_id ?? "";
+  const role = o.role ?? "";
+  const parentSessionId = o.parentSessionId ?? o.parent_session_id ?? "";
+  const burstHint = o.burstHint ?? o.burst_hint ?? null;
+  const hwnd = o.hwnd ?? 0;
+  const ttlMs = o.ttlMs ?? o.ttl_ms ?? 15000;
+  const icon = o.icon ?? "";
+  const agents = o.agents ?? 1;
+  const pillHidden = o.pillHidden ?? o.pill_hidden ?? null;
+  const stayStandby = o.stayStandby ?? o.stay_standby ?? null;
+  const standbyMs = o.standbyMs ?? o.standby_ms ?? null;
+  const ensureRunning = Boolean(o.ensureRunning ?? o.ensure_running ?? false);
+  const steps = o.steps ?? null;
+  const thoughts = o.thoughts ?? null;
   const hudEnv = String(process.env.SAKIRO_SHUNX_HUD || process.env.ZULVAKO_PULSE_HUD || "auto").trim().toLowerCase();
   if (hudEnv === "off" || hudEnv === "0" || hudEnv === "false") return;
   const cfg = loadPulseConfig();

@@ -1,9 +1,9 @@
 ---
 name: blender-hd-mastery
-description: "Composable non-preset Blender 5.x authoring engine (BlenderEngine: 26 ops including scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check, bmesh editing, multi-style pipelines, and audit_quality >= 85). Use when: creating, editing, sculpting, lighting, rigging, animating, auditing, or exporting any 3D model in Blender 5.x. Do NOT use when: editing non-3D code (use sakiro-agent-ops) or Remotion videos (use video-director-studio)."
+description: "Composable non-preset Blender 5.x authoring engine (BlenderEngine: 30 ops including calibrate_camera, audit_likeness, measured_edit with auto-rollback, params registry, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check, bmesh editing, and audit_quality >= 85). Use when: creating, editing, matching a reference image, sculpting, lighting, rigging, animating, auditing, or exporting any 3D model in Blender 5.x. Do NOT use when: editing non-3D code (use sakiro-agent-ops) or Remotion videos (use video-director-studio)."
 ---
 
-# Blender HD Mastery (v2.0.0 - 26 Composable Ops)
+# Blender HD Mastery (v2.1.0 - 30 Composable Ops + Measured Reference Loop)
 
 ## Stage 1: Trigger, Scope & Blender 5.x Hard Invariants
 
@@ -28,6 +28,30 @@ Use this skill for every 3D modeling, lookdev, reference reconstruction, rigging
 - Always visually inspect rendered previews (`read_file` locally, metrics + paths remotely) before declaring completion.
 - Use `scene_diff` and `export_roundtrip_check` before handing exported assets to `roblox-studio-pipeline` or external engines.
 
+## Stage 4: Mandatory Measured Reference-Matching Loop (Do NOT Rewrite Blindly!)
+
+Whenever the user supplies a reference image or asks to match/improve an existing `.blend`:
+
+1. **Calibrate camera first:** run `calibrate_camera` against the reference image so every render uses the exact winning `(azimuth_deg, elevation_deg)` saved in `camera_calibration.json`.
+2. **Baseline likeness score:** run `audit_likeness` (scores `0..100`: Silhouette IoU `45%`, Aspect `15%`, Color match `25%`, 4-band zone profile `15%`). Inspect `worst_zone`, `ascii_diff`, and the 3-panel `likeness_compare.png`. Do **not** rely solely on `audit_quality` (which only checks topology/UVs).
+3. **Incremental edits with auto-rollback:** apply **one targeted change at a time** via `measured_edit` (`update_material`, `mesh_edit`, `modifier_stack`, or `object_transform`) over the existing `.blend`. Never regenerate the entire script from scratch just to tweak eyes, shoes, or color. `measured_edit` keeps the edit only when likeness improves and automatically rolls back on regressions.
+4. **Named parameters:** store tweakable dimensions/colors in `params` (`params.json`, e.g. `eye.arch_height`, `quill_upper.length`, `mat.blue_hex`) so edits remain small and repeatable.
+5. **Dual exit gate:** require BOTH `audit_quality` (`passed: true`, `score >= 85`, `non_manifold == 0`) AND `audit_likeness` (improving trend + visual comparison of `likeness_compare.png`).
+
 ## Autoactualización de Skill
 
 Al completar tareas relevantes en este dominio, actualiza este skill en estilo **ADD-first** (agrega hechos verificados, ops nuevas de `BlenderEngine` y la fecha `YYYY-MM-DD`; evita borrar reglas activas sin reemplazo confirmado).
+
+- **2026-12-25 (Python Engine & Daemon Upgrade):**
+  - `studio/scripts/blender_engine/geometry_ops.py`: `select_elements_semantic` (`VERT`/`EDGE`/`FACE`: `all`, `indices`, `by_bounds`, `by_z_band`, `by_boundary`, `by_sharp_angle`, `by_material_index`, `by_normal`), `world_bbox(evaluated=True)`, `apply_modifiers` con reporte por modificador (sin silenciar errores), protección `shape_keys` y copia automática de `obj.data` multi-usuario, `try/finally: bm.free()`, y ops nuevas en `apply_mesh_edit`: `crease_edges`, `bridge_loops`, `smooth`, `symmetrize`, `bisect_plane`, `delete_geometry`, `proportional_move`, `origin_to_bottom`, `scale_to_dims`, `set_vertices`. `configure_modifier` ampliado con `WELD`, `SMOOTH`, `SCREW`, `SIMPLE_DEFORM`, `TRIANGULATE`, `angle_deg`/`profile` en `BEVEL` y `solver="EXACT"` en `BOOLEAN`.
+  - `studio/scripts/blender_engine/session_manager.py`: `list_checkpoints`, `inspect_object`, `snapshot_scene`/`scene_diff` extendidos (edges/faces/dims/modifiers/materials/parent), e `inspect_node_graph` con stops de `ColorRamp` y metadata de `TEX_IMAGE`.
+  - `studio/scripts/blender_engine/style_pipelines.py`: `update_material` no destructivo (busca `BSDF_PRINCIPLED` por tipo), carga de `textures` (`base_color`/`roughness`/`metallic`/`emission`/`normal` con colorspace `sRGB`/`Non-Color`), `alpha`/`anisotropic`/`emission_color`, e idempotencia de `Z_InkOutline`.
+  - `studio/scripts/blender_engine/lighting_render.py`: `setup_lighting` reemplaza luces `ZKeyLight`/`ZFillLight`/`ZRimLight` existentes en vez de duplicarlas; `tune_world_hdri` soporta carga directa de `hdri_path`.
+  - `studio/scripts/blender_pro/model_session.py`: búsqueda de `BSDF_PRINCIPLED` por tipo, modificadores ampliados (`WEIGHTED_NORMAL`, `REMESH`, `SCREW`, `SIMPLE_DEFORM`, `TRIANGULATE`), selectores `sharp_angle_deg`/`boundary`/`z_band` y ops `crease`/`symmetrize`/`bisect_plane`.
+  - `studio/blender/zulvako_blender_daemon.py`: fix del no-op en `origin_to_bottom`, `clamp_overlap=True` y `try/finally: bm.free()` en `edit_mesh`/`sculpt_brush_stroke`, `solver="EXACT"` + conteo `non_manifold_edges` en `boolean_op`, e inyección de `Matrix`, `Quaternion`, `scene`, `sm/go/sp/rac/lr/qa` + `undo_push` y `duration_ms` en `execute_python`.
+  - Verificación real: `py_compile` (`6/6 OK`) y `tests/blender-v2-engine.test.mjs` + `tests/blender-model-workflow.test.mjs` (`5/5 PASS`).
+- **2026-12-25 (Measured Reference-Matching Loop - 30 Ops):**
+  - Nuevo `studio/scripts/blender_engine/reference_matcher.py`: `load_ref_mask_and_rgb`, `render_subject_view`, `compute_likeness_metrics` (IoU `45%` + aspecto `15%` + color `25%` + 4 zonas `15%` + mapa ASCII + panel PNG 3-en-1), `calibrate_camera_from_reference` (`camera_calibration.json`), `audit_likeness` (`likeness_history.json`) y `apply_measured_edit` (backup -> edit incremental -> re-medir -> aceptar o rollback automático).
+  - `session_manager.py`: `load_params` / `set_params` (`params.json`).
+  - Nuevas ops en `BlenderEngine` (`26 -> 30`): `calibrate_camera`, `audit_likeness`, `measured_edit` y `params`.
+  - Mejoras verificadas en producción (`2026-12-25`): `reference_matcher.py` ahora aísla el sujeto en fotos con fondos/sombras grises usando `center_component` (descarta losas y sombras proyectadas); `style_pipelines.py::update_material()` propaga `base_color` a nodos `MIX`/`AMBIENT_OCCLUSION` enlazados y `roughness` a `MAP_RANGE`.

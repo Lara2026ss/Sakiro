@@ -11,8 +11,67 @@
 
 import { narrateActivity, sanitizeHudLabel } from "./activity-narrator.mjs";
 
+export const GEMINI_SUBAGENT_ICONS = Object.freeze([
+  "gemini_blue",
+  "gemini_purple",
+  "gemini_red",
+]);
+
+export const VALID_HUD_ICONS = Object.freeze([
+  "antigravity",
+  "audio_music",
+  "blender_3d",
+  "browser",
+  "calendar",
+  "camera",
+  "camera_live",
+  "canva",
+  "compass",
+  "docs",
+  "draw",
+  "drive",
+  "figma",
+  "files",
+  "game",
+  "gemini",
+  "gemini_alt",
+  "gemini_blue",
+  "gemini_purple",
+  "gemini_red",
+  "github",
+  "gmail",
+  "meet",
+  "message",
+  "notebook",
+  "pencil",
+  "photos",
+  "plan",
+  "rec",
+  "roblox",
+  "search",
+  "security_shield",
+  "settings",
+  "sheets",
+  "slides",
+  "swarm",
+  "system",
+  "tasks",
+  "terminal",
+  "tool",
+  "translate",
+  "video",
+  "vision",
+  "wallet",
+  "youtube",
+]);
+
 export function getAgentBaseIcon(isRemote = false) {
   return isRemote ? "gemini" : "antigravity";
+}
+
+export function getGeminiSubagentIcon(slotIndex = 0) {
+  const idx = Math.abs(Number(slotIndex) || 0) % GEMINI_SUBAGENT_ICONS.length;
+  return GEMINI_SUBAGENT_ICONS[idx];
 }
 
 function finalizeHud(raw, meta = {}) {

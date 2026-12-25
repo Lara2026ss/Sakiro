@@ -64,6 +64,8 @@ internal static class Program
                     capture_mode_default = "auto",
                     ocr_presets = new[] { "default", "pixel_hud", "minecraft_f3" },
                     hud = BackgroundDispatcher.GetHud().GetStatusSnapshot(),
+                    hud_enabled = PulseConfigManager.Load().HudEnabled,
+                    loaded_icons_count = HudAssets.GetLoadedIconKeys().Length,
                     pulse_config = PulseConfigManager.ToJsonDto(PulseConfigManager.Load()),
                     backends = new[] { "semantic_understand_uia_ocr", "uia_ttl_cache", "background_win32_postmessage", "auto_foreground_dxgi_fallback", "pixel_hud_ocr", "single_capture_grid_scan", "burst_pipeline_short_circuit", "skydive_gemini_bezier_hud_v10" }
                 },

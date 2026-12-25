@@ -34,20 +34,28 @@ internal static class PulseConfigManager
         if (!string.IsNullOrWhiteSpace(envOverride))
             return Path.GetFullPath(envOverride.Trim());
 
+        string localApp = GetLocalAppData();
+        return Path.Combine(localApp, "SakiroHost", "shunx-config.json");
+    }
+
+    private static string GetLocalAppData()
+    {
         string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(localApp))
             localApp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local");
+        return localApp;
+    }
 
-        string primary = Path.Combine(localApp, "SakiroHost", "shunx-config.json");
-        if (File.Exists(primary)) return primary;
-
+    private static string FindLegacyConfigPath()
+    {
+        string localApp = GetLocalAppData();
         string sakiroFallback = Path.Combine(localApp, "SakiroHost", "pulse-config.json");
         if (File.Exists(sakiroFallback)) return sakiroFallback;
 
         string zulvakoFallback = Path.Combine(localApp, "ZulvakoHost", "pulse-config.json");
         if (File.Exists(zulvakoFallback)) return zulvakoFallback;
 
-        return primary;
+        return null;
     }
 
     public static PulseConfigSnapshot Load(bool forceDisk = false)
@@ -58,21 +66,28 @@ internal static class PulseConfigManager
                 return Clone(_cached);
 
             var snap = new PulseConfigSnapshot();
-            string hudEnv = (Environment.GetEnvironmentVariable("ZULVAKO_PULSE_HUD") ?? "").Trim().ToLowerInvariant();
-            if (hudEnv is "off" or "0" or "false") snap.HudEnabled = false;
+            string hudEnv = (Environment.GetEnvironmentVariable("SAKIRO_SHUNX_HUD")
+                ?? Environment.GetEnvironmentVariable("ZULVAKO_PULSE_HUD")
+                ?? "").Trim().ToLowerInvariant();
+            bool envHudOff = hudEnv is "off" or "0" or "false";
+            if (envHudOff) snap.HudEnabled = false;
             if (string.Equals(Environment.GetEnvironmentVariable("ZULVAKO_PULSE_HUD_MUTE"), "1", StringComparison.OrdinalIgnoreCase))
                 snap.HudSoundEnabled = false;
 
-            string path = GetConfigPath();
+            string primaryPath = GetConfigPath();
+            bool hasPrimary = File.Exists(primaryPath);
+            string readPath = hasPrimary ? primaryPath : FindLegacyConfigPath();
             try
             {
-                if (File.Exists(path))
+                if (!string.IsNullOrEmpty(readPath) && File.Exists(readPath))
                 {
-                    string raw = File.ReadAllText(path, Encoding.UTF8);
+                    string raw = File.ReadAllText(readPath, Encoding.UTF8);
                     if (JsonNode.Parse(raw) is JsonObject obj)
                     {
                         if (obj["pulse_x_enabled"] != null) snap.PulseXEnabled = obj["pulse_x_enabled"].GetValue<bool>();
-                        if (obj["hud_enabled"] != null) snap.HudEnabled = obj["hud_enabled"].GetValue<bool>();
+                        // Clean migration: never inherit stale hud_enabled:false from legacy ZulvakoHost\pulse-config.json
+                        if (hasPrimary && obj["hud_enabled"] != null)
+                            snap.HudEnabled = obj["hud_enabled"].GetValue<bool>();
                         if (obj["hud_sound_enabled"] != null) snap.HudSoundEnabled = obj["hud_sound_enabled"].GetValue<bool>();
                         string q = (obj["hud_animation_quality"]?.GetValue<string>() ?? "ultra").Trim().ToLowerInvariant();
                         snap.HudAnimationQuality = q == "balanced" ? "balanced" : "ultra";
@@ -84,6 +99,13 @@ internal static class PulseConfigManager
                 }
             }
             catch { }
+
+            if (envHudOff) snap.HudEnabled = false;
+            if (!hasPrimary)
+            {
+                snap.UpdatedAt = DateTime.UtcNow.ToString("O");
+                SaveInternal(snap);
+            }
 
             _cached = snap;
             _lastReadUtc = DateTime.UtcNow;

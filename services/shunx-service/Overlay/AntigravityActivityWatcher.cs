@@ -17,10 +17,13 @@ namespace SakiroShunX.Overlay;
 /// </summary>
 internal static class AntigravityActivityWatcher
 {
+    private const long SubagentTtlMs = 10 * 60 * 1000L;
+    private const long WorkflowTtlMs = 5 * 60 * 1000L;
+
     private static string _activePath;
     private static long _fileOffset;
     private static readonly List<HudStepEntry> CurrentSteps = new(8);
-    private static readonly HashSet<string> ActiveSubagents = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, long> ActiveSubagents = new(StringComparer.OrdinalIgnoreCase);
     private static long _allDoneHoldUntilMs;
     private static string _lastEmittedSignature = "";
 
@@ -85,6 +88,7 @@ internal static class AntigravityActivityWatcher
         }
 
         long now = Environment.TickCount64;
+        if (PruneExpiredSubagents(now)) changed = true;
         if (_allDoneHoldUntilMs > 0 && now >= _allDoneHoldUntilMs && ActiveSubagents.Count == 0)
         {
             CurrentSteps.Clear();
@@ -143,49 +147,56 @@ internal static class AntigravityActivityWatcher
         if (name is "read_file" or "run_command" or "search_web" or "edit_file" or "write_file" or "list_dir" or "find_by_name")
             return false;
 
-        var args = call["arguments"] as JsonObject ?? call["args"] as JsonObject;
+        var args = UnwrapJsonArg(call["arguments"] ?? call["args"]) as JsonObject;
         if (name == "update_steps" && args != null)
         {
-            return ParseSteps(args["steps"] as JsonArray ?? args["plan"] as JsonArray);
+            var stepsNode = UnwrapJsonArg(args["steps"] ?? args["plan"]);
+            return ParseSteps(stepsNode as JsonArray);
         }
 
         if (name == "invoke_subagent" && args != null)
         {
-            string id = args["Role"]?.GetValue<string>() ?? args["role"]?.GetValue<string>() ?? $"sub-{ActiveSubagents.Count + 1}";
-            ActiveSubagents.Add(id.Trim());
+            string id = UnwrapStringArg(args, "Role", "role") ?? $"sub-{ActiveSubagents.Count + 1}";
+            ActiveSubagents[id] = Environment.TickCount64 + SubagentTtlMs;
             return true;
         }
 
         if (name == "manage_subagents" && args != null)
         {
-            string action = (args["Action"]?.GetValue<string>() ?? args["action"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
+            string action = (UnwrapStringArg(args, "Action", "action") ?? "").ToLowerInvariant();
             if (action == "kill_all")
             {
                 ActiveSubagents.Clear();
                 return true;
             }
-            if (action == "kill" && args["ConversationIds"] is JsonArray ids)
+            if (action == "kill")
             {
-                foreach (var idNode in ids)
+                var idsNode = UnwrapJsonArg(args["ConversationIds"] ?? args["conversation_ids"]);
+                if (idsNode is JsonArray ids)
                 {
-                    string id = idNode?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(id)) ActiveSubagents.Remove(id.Trim());
+                    foreach (var idNode in ids)
+                    {
+                        var unwrappedId = UnwrapJsonArg(idNode);
+                        string id = unwrappedId?.GetValue<string>();
+                        if (!string.IsNullOrWhiteSpace(id)) ActiveSubagents.Remove(id.Trim());
+                    }
+                    return true;
                 }
-                return true;
             }
         }
 
         if (name is "run_workflow" or "swarm")
         {
-            string action = (args?["action"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
+            string action = (UnwrapStringArg(args, "action", "Action") ?? "").ToLowerInvariant();
             if (name == "swarm" && action == "kill")
             {
-                string n = args?["name"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(n)) ActiveSubagents.Remove(n.Trim());
+                string n = UnwrapStringArg(args, "name", "Name");
+                if (!string.IsNullOrWhiteSpace(n)) ActiveSubagents.Remove(n);
                 return true;
             }
-            string key = args?["name"]?.GetValue<string>() ?? args?["Description"]?.GetValue<string>() ?? name;
-            ActiveSubagents.Add(key.Trim());
+            string key = UnwrapStringArg(args, "name", "Name", "Description", "description") ?? name;
+            long ttl = name == "run_workflow" ? WorkflowTtlMs : SubagentTtlMs;
+            ActiveSubagents[key] = Environment.TickCount64 + ttl;
             return true;
         }
 
@@ -194,13 +205,100 @@ internal static class AntigravityActivityWatcher
 
     private static bool TryInspectMessages(JsonObject root)
     {
-        string sender = root["sender"]?.GetValue<string>() ?? root["from"]?.GetValue<string>();
-        string status = (root["status"]?.GetValue<string>() ?? "").Trim().ToLowerInvariant();
-        if (!string.IsNullOrWhiteSpace(sender) && (status is "done" or "completed" or "finished" or "error"))
+        bool changed = false;
+        string sender = UnwrapStringArg(root, "sender", "from");
+        string status = (UnwrapStringArg(root, "status") ?? "").ToLowerInvariant();
+        if (!string.IsNullOrWhiteSpace(sender) && (status is "done" or "completed" or "finished" or "error" or "failed"))
         {
-            return ActiveSubagents.Remove(sender.Trim());
+            if (ActiveSubagents.Remove(sender)) changed = true;
         }
-        return false;
+
+        string content = UnwrapStringArg(root, "content", "text", "message");
+        if (!string.IsNullOrWhiteSpace(content) && ActiveSubagents.Count > 0 &&
+            (content.Contains("finished with result:", StringComparison.OrdinalIgnoreCase) ||
+             content.Contains("failed with result:", StringComparison.OrdinalIgnoreCase) ||
+             content.Contains("Task id", StringComparison.OrdinalIgnoreCase)))
+        {
+            List<string> toRemove = null;
+            foreach (string key in ActiveSubagents.Keys)
+            {
+                if (content.Contains(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    toRemove ??= new List<string>();
+                    toRemove.Add(key);
+                }
+            }
+            if (toRemove != null)
+            {
+                foreach (string k in toRemove)
+                    if (ActiveSubagents.Remove(k)) changed = true;
+            }
+            else if (content.Contains("workflow", StringComparison.OrdinalIgnoreCase) ||
+                     content.Contains("Task id", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ActiveSubagents.Remove("run_workflow")) changed = true;
+                else if (ActiveSubagents.Count == 1)
+                {
+                    ActiveSubagents.Clear();
+                    changed = true;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    internal static JsonNode UnwrapJsonArg(JsonNode node)
+    {
+        if (node == null) return null;
+        if (node is JsonValue val && val.TryGetValue<string>(out var s))
+        {
+            string trimmed = s.Trim();
+            if ((trimmed.StartsWith("[") && trimmed.EndsWith("]")) ||
+                (trimmed.StartsWith("{") && trimmed.EndsWith("}")) ||
+                (trimmed.StartsWith("\"") && trimmed.EndsWith("\"") && trimmed.Length >= 2))
+            {
+                try
+                {
+                    var parsed = JsonNode.Parse(trimmed);
+                    if (parsed != null) return parsed;
+                }
+                catch { }
+            }
+        }
+        return node;
+    }
+
+    private static string UnwrapStringArg(JsonObject args, params string[] keys)
+    {
+        if (args == null) return null;
+        foreach (string k in keys)
+        {
+            if (!args.TryGetPropertyValue(k, out var raw) || raw == null) continue;
+            var unwrapped = UnwrapJsonArg(raw);
+            if (unwrapped is JsonValue jv && jv.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s))
+                return s.Trim();
+            string fallback = unwrapped?.ToString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(fallback)) return fallback;
+        }
+        return null;
+    }
+
+    private static bool PruneExpiredSubagents(long now)
+    {
+        if (ActiveSubagents.Count == 0) return false;
+        List<string> expired = null;
+        foreach (var kv in ActiveSubagents)
+        {
+            if (now >= kv.Value)
+            {
+                expired ??= new List<string>();
+                expired.Add(kv.Key);
+            }
+        }
+        if (expired == null) return false;
+        foreach (string k in expired) ActiveSubagents.Remove(k);
+        return true;
     }
 
     private static bool ParseSteps(JsonArray arr)
@@ -243,6 +341,7 @@ internal static class AntigravityActivityWatcher
         }
 
         int agents = 1 + ActiveSubagents.Count;
+        string icon = ActiveSubagents.Count > 0 ? "swarm" : (CurrentSteps.Count > 0 ? "plan" : "antigravity");
         string label = ActiveSubagents.Count > 0 ? $"{ActiveSubagents.Count} subagentes" : "Plan en curso";
         var copy = new List<HudStepEntry>(CurrentSteps.Count);
         for (int i = 0; i < CurrentSteps.Count; i++)
@@ -250,10 +349,10 @@ internal static class AntigravityActivityWatcher
             copy.Add(new HudStepEntry { Label = CurrentSteps[i].Label, State = CurrentSteps[i].State, ElapsedMs = CurrentSteps[i].ElapsedMs });
         }
 
-        string sig = $"{agents}:{copy.Count}:{string.Join("|", copy.ConvertAll(s => s.Label + ":" + s.State))}";
+        string sig = $"{icon}:{agents}:{copy.Count}:{string.Join("|", copy.ConvertAll(s => s.Label + ":" + s.State))}";
         if (sig == _lastEmittedSignature) return;
         _lastEmittedSignature = sig;
-        onState("active", "antigravity", label, agents, copy);
+        onState("active", icon, label, agents, copy);
     }
 
     private static string FindLatestTranscriptPath()

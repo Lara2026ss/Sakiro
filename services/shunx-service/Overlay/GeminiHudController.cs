@@ -36,6 +36,7 @@ internal sealed class GeminiHudController
     private const int MaxHistoryItems = 12;
     public const string DefaultWorkingLabel = "Trabajando...";
 
+    private static readonly string[] WorkerGeminiIcons = { "gemini_blue", "gemini_purple", "gemini_red" };
     private static readonly Color[] BadgePalette =
     {
         Color.FromArgb(66, 133, 244),  // Google Blue
@@ -138,6 +139,9 @@ internal sealed class GeminiHudController
 
         string key = !string.IsNullOrWhiteSpace(agentId) ? agentId.Trim() : (!string.IsNullOrWhiteSpace(role) ? role.Trim() : "main");
         Color badge = AssignBadgeColor(key, role);
+        string slotIcon = (!string.Equals(key, "main", StringComparison.OrdinalIgnoreCase) && normIcon == "gemini")
+            ? WorkerGeminiIcons[(_roleColorIndex.TryGetValue(key, out int ci) ? ci : 0) % WorkerGeminiIcons.Length]
+            : normIcon;
 
         if (!_slots.TryGetValue(key, out var slot))
         {
@@ -151,12 +155,12 @@ internal sealed class GeminiHudController
             _slots[key] = slot;
         }
         slot.Label = cleanLabel;
-        slot.IconKind = normIcon;
+        slot.IconKind = slotIcon;
         slot.LastSeenMs = now;
         slot.ExpiresAtMs = now + IdentityTtlMs;
         if (!burstSuppressed) slot.SpringScale = 1.14f;
 
-        RecordHistory(cleanLabel, normIcon, badge, now);
+        RecordHistory(cleanLabel, slotIcon, badge, now);
         return true;
     }
 

@@ -15,6 +15,14 @@ internal static class HudAssets
     private static readonly Random Rng = new();
     private static readonly object IconSync = new();
     private static readonly Dictionary<string, Bitmap> IconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> IconAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["done"] = "tasks",
+        ["gemini_star"] = "gemini",
+        ["vision_camera"] = "vision",
+        ["code"] = "pencil",
+        ["video"] = "camera_live",
+    };
     private static bool _audioInitialized;
     private static bool _iconsLoaded;
 
@@ -35,12 +43,27 @@ internal static class HudAssets
     public static Bitmap GetIcon(string kind)
     {
         if (string.IsNullOrWhiteSpace(kind)) kind = "gemini";
+        string raw = kind.Trim();
+        string k = IconAliases.TryGetValue(raw, out var aliased) ? aliased : raw;
         lock (IconSync)
         {
             EnsureIconsLoaded();
-            if (IconCache.TryGetValue(kind.Trim(), out var bmp)) return bmp;
+            if (IconCache.TryGetValue(k, out var bmp)) return bmp;
+            if (!string.Equals(k, raw, StringComparison.OrdinalIgnoreCase) && IconCache.TryGetValue(raw, out var rawBmp)) return rawBmp;
             if (IconCache.TryGetValue("gemini", out var fallback)) return fallback;
             return null;
+        }
+    }
+
+    public static string[] GetLoadedIconKeys()
+    {
+        lock (IconSync)
+        {
+            EnsureIconsLoaded();
+            var keys = new string[IconCache.Count];
+            IconCache.Keys.CopyTo(keys, 0);
+            Array.Sort(keys, StringComparer.OrdinalIgnoreCase);
+            return keys;
         }
     }
 
@@ -78,7 +101,7 @@ internal static class HudAssets
                 using var stream = asm.GetManifestResourceStream(resName);
                 if (stream == null) continue;
                 var bmp = new Bitmap(stream);
-                if (is3d || !IconCache.ContainsKey(key))
+                if (!is3d || !IconCache.ContainsKey(key))
                 {
                     if (IconCache.TryGetValue(key, out var prev)) prev.Dispose();
                     IconCache[key] = bmp;

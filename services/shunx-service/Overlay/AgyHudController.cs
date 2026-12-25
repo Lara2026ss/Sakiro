@@ -17,8 +17,12 @@ internal sealed class AgyHudController
     private readonly Dictionary<string, long> _activeSubagents = new(StringComparer.OrdinalIgnoreCase);
 
     private string _activeTitle = "";
+    private string _iconKind = "antigravity";
     private long _allDoneAtMs;
     private float _pulsePhase;
+
+    public string IconKind => _iconKind;
+    public int ActiveSubagentCount => ActiveSubagentsCount;
 
     public bool ShouldShow
     {
@@ -99,9 +103,11 @@ internal sealed class AgyHudController
 
         if (_steps.Count > 0 && DoneCount == _steps.Count)
             _allDoneAtMs = Environment.TickCount64;
+        if (_activeSubagents.Count == 0 && _steps.Count > 0)
+            _iconKind = "plan";
     }
 
-    public void ApplyState(string state, string label, int agents, List<HudStepEntry> externalSteps, string agentId = null)
+    public void ApplyState(string state, string label, int agents, List<HudStepEntry> externalSteps, string agentId = null, string iconKind = null)
     {
         long now = Environment.TickCount64;
         string normState = (state ?? "idle").Trim().ToLowerInvariant();
@@ -111,6 +117,7 @@ internal sealed class AgyHudController
             _steps.Clear();
             _activeSubagents.Clear();
             _activeTitle = "";
+            _iconKind = "antigravity";
             _allDoneAtMs = 0;
             return;
         }
@@ -144,6 +151,15 @@ internal sealed class AgyHudController
             if (!IsNoiseNarration(clean))
                 _activeTitle = clean;
         }
+
+        if (!string.IsNullOrWhiteSpace(iconKind))
+            _iconKind = iconKind.Trim().ToLowerInvariant();
+        else if (_activeSubagents.Count > 0)
+            _iconKind = "swarm";
+        else if (_steps.Count > 0)
+            _iconKind = "plan";
+        else
+            _iconKind = "antigravity";
     }
 
     public bool Tick(float dt)
@@ -169,6 +185,7 @@ internal sealed class AgyHudController
         _steps.Clear();
         _activeSubagents.Clear();
         _activeTitle = "";
+        _iconKind = "antigravity";
         _allDoneAtMs = 0;
     }
 
