@@ -11,6 +11,7 @@ import {
   sanitizeCollisionFidelity,
   sanitizeFileBaseName,
 } from "./blender-helpers.mjs";
+import { importBlenderPackage } from "../roblox-world/aaa-world-domain.mjs";
 
 export function registerPipelineDomain(kernel) {
   kernel.registerDomain({
@@ -405,6 +406,20 @@ return { updatedCount = #updated, meshes = updated }
 `;
           return bridge.dispatch("Luau", "execute", { code: luau, recordHistory: true, waypointName: "Bind Blender MeshIds" }, { sessionId, signal });
         },
+      },
+      import_blender_package: {
+        description: "Importa un paquete Blender desde su manifiesto JSON hacia Roblox Studio con SurfaceAppearance PBR, CollisionFidelity por rol y ModelStreamingMode.",
+        params: {
+          manifestPath: "string",
+          parent: "string (default workspace)",
+          modelStreamingMode: "Atomic | Persistent | PersistentPerPlayer | Nonatomic | Default",
+          renderFidelity: "Automatic | Performance | Precise",
+          roleOverrides: "Record<string, 'decorative'|'chassis'|'architecture'|'precise'>",
+          meshIds: "Record<string, string>",
+          pbrMaps: "Record<string, {colorMap?, normalMap?, roughnessMap?, metalnessMap?}>",
+          dryRun: "boolean",
+        },
+        local: importBlenderPackage,
       },
     },
   });

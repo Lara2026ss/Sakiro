@@ -2,8 +2,22 @@
  * PHYSICS (10 ops), SELECTION (16 ops) & PLAYTEST (23 ops) DOMAINS.
  */
 import { withNativeStudio } from "../roblox-core/core-helpers.mjs";
+import { AAA_PLAYTEST_OPS, AAA_WORLD_OPS } from "./aaa-world-domain.mjs";
 
 export function registerPhysicsSelectionPlaytestDomains(kernel) {
+  const existingWorld = kernel.subdomains?.get?.("World") || kernel.domains?.get?.("World");
+  if (existingWorld) {
+    kernel.registerDomain({
+      ...existingWorld,
+      operations: { ...existingWorld.operations, ...AAA_WORLD_OPS },
+    });
+  } else if (kernel.subdomains) {
+    kernel.registerDomain({
+      name: "World",
+      description: "AAA World streaming & Blender package import.",
+      operations: { ...AAA_WORLD_OPS },
+    });
+  }
   kernel.registerDomain({
     name: "Physics",
     description: "Constraints, welds, CollisionGroups, PhysicalProperties y SpawnLocations.",
@@ -143,6 +157,7 @@ export function registerPhysicsSelectionPlaytestDomains(kernel) {
             )
           ),
       },
+      ...AAA_PLAYTEST_OPS,
     },
   });
 }

@@ -3017,6 +3017,81 @@ Handlers.World = {
 			return { count = #paths, paths = paths }
 		end)
 	end,
+	import_blender_package = function(args)
+		return withRecording("ZulvakoBlenderImport", "Import Blender Package", function()
+			local parentInst = resolveOptionalParent(args.parent, workspace)
+			local model = Instance.new("Model")
+			model.Name = tostring(args.assetName or "BlenderPackage")
+			local modeEnum = parseEnum(Enum.ModelStreamingMode, args.modelStreamingMode or "Atomic")
+			if modeEnum then
+				model.ModelStreamingMode = modeEnum
+			end
+			local created = {}
+			for _, obj in ipairs(args.objects or {}) do
+				local part
+				if obj.meshId and tostring(obj.meshId) ~= "" then
+					local col = parseEnum(Enum.CollisionFidelity, obj.collisionFidelity or "Hull") or Enum.CollisionFidelity.Hull
+					local ren = parseEnum(Enum.RenderFidelity, obj.renderFidelity or "Automatic") or Enum.RenderFidelity.Automatic
+					local okMesh, mp = pcall(function()
+						return InsertService:CreateMeshPartAsync(normalizeAssetId(obj.meshId), col, ren)
+					end)
+					part = okMesh and mp or Instance.new("Part")
+				else
+					part = Instance.new("Part")
+				end
+				part.Name = tostring(obj.name or "MeshPart")
+				part.Size = parseVector3(obj.sizeStuds, Vector3.new(4, 4, 4))
+				part.Position = parseVector3(obj.centerStuds, Vector3.zero)
+				part.Anchored = obj.anchored ~= false
+				part.CanQuery = obj.canQuery ~= false
+				part.CanTouch = obj.canTouch ~= false
+				if type(obj.surfaceAppearance) == "table" and part:IsA("MeshPart") then
+					local sa = Instance.new("SurfaceAppearance")
+					if obj.surfaceAppearance.colorMap ~= "" then sa.ColorMap = normalizeAssetId(obj.surfaceAppearance.colorMap) end
+					if obj.surfaceAppearance.normalMap ~= "" then sa.NormalMap = normalizeAssetId(obj.surfaceAppearance.normalMap) end
+					if obj.surfaceAppearance.roughnessMap ~= "" then sa.RoughnessMap = normalizeAssetId(obj.surfaceAppearance.roughnessMap) end
+					if obj.surfaceAppearance.metalnessMap ~= "" then sa.MetalnessMap = normalizeAssetId(obj.surfaceAppearance.metalnessMap) end
+					sa.Parent = part
+				end
+				part.Parent = model
+				table.insert(created, getFullPath(part))
+			end
+			model.Parent = parentInst
+			return { path = getFullPath(model), count = #created, parts = created }
+		end)
+	end,
+	configure_streaming_world = function(args)
+		return withRecording("ZulvakoStreaming", "Configure Streaming World", function()
+			workspace.StreamingEnabled = args.streamingEnabled ~= false
+			if args.minRadius then workspace.StreamingMinRadius = tonumber(args.minRadius) or 128 end
+			if args.targetRadius then workspace.StreamingTargetRadius = tonumber(args.targetRadius) or 512 end
+			local behavior = parseEnum(Enum.StreamOutBehavior, args.streamOutBehavior or "Opportunistic")
+			if behavior then workspace.StreamOutBehavior = behavior end
+			local folderName = tostring(args.chunksFolderName or "WorldChunks")
+			local chunksFolder = workspace:FindFirstChild(folderName)
+			if not chunksFolder then
+				chunksFolder = Instance.new("Folder")
+				chunksFolder.Name = folderName
+				chunksFolder.Parent = workspace
+			end
+			for idx, chunkName in ipairs(args.chunkNames or {}) do
+				local existing = chunksFolder:FindFirstChild(tostring(chunkName))
+				if not existing then
+					local cf = Instance.new("Folder")
+					cf.Name = tostring(chunkName)
+					cf:SetAttribute("LODLevel", 0)
+					cf:SetAttribute("ChunkIndex", idx)
+					cf.Parent = chunksFolder
+				end
+			end
+			return {
+				streamingEnabled = workspace.StreamingEnabled,
+				minRadius = workspace.StreamingMinRadius,
+				targetRadius = workspace.StreamingTargetRadius,
+				chunksFolder = getFullPath(chunksFolder),
+			}
+		end)
+	end,
 }
 
 -- 7. TERRAIN
@@ -3647,6 +3722,87 @@ Handlers.UI = {
 			end
 		end
 		return { count = #out, elements = out }
+	end,
+	create_flex_container = function(args)
+		return withRecording("ZulvakoFlexUI", "Create Flex Container", function()
+			local parentInst = resolveOptionalParent(args.parent, StarterGui)
+			local container = Instance.new("Frame")
+			container.Name = tostring(args.name or "FlexContainer")
+			container.Size = UDim2.fromScale(1, 1)
+			container.BackgroundTransparency = 1
+
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = (args.fillDirection == "Vertical") and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+			layout.Wraps = args.wraps ~= false
+			layout.Padding = UDim.new(0, tonumber(args.gap) or 10)
+			layout.Parent = container
+
+			local pad = Instance.new("UIPadding")
+			local p = tonumber(args.padding) or 12
+			pad.PaddingTop = UDim.new(0, p)
+			pad.PaddingBottom = UDim.new(0, p)
+			pad.PaddingLeft = UDim.new(0, p)
+			pad.PaddingRight = UDim.new(0, p)
+			pad.Parent = container
+
+			if args.aspectRatio then
+				local ar = Instance.new("UIAspectRatioConstraint")
+				ar.AspectRatio = tonumber(args.aspectRatio) or 1.77
+				ar.Parent = container
+			end
+			if args.minSize or args.maxSize then
+				local sc = Instance.new("UISizeConstraint")
+				if type(args.minSize) == "table" then sc.MinSize = Vector2.new(args.minSize[1] or 0, args.minSize[2] or 0) end
+				if type(args.maxSize) == "table" then sc.MaxSize = Vector2.new(args.maxSize[1] or math.huge, args.maxSize[2] or math.huge) end
+				sc.Parent = container
+			end
+
+			for _, itemSpec in ipairs(args.items or {}) do
+				local itemFrame = Instance.new("Frame")
+				itemFrame.Name = tostring(itemSpec.name or "FlexItem")
+				itemFrame.Size = UDim2.fromOffset(120, 80)
+				local flex = Instance.new("UIFlexItem")
+				local fm = parseEnum(Enum.UIFlexMode, itemSpec.flexMode or "Grow")
+				if fm then flex.FlexMode = fm end
+				if itemSpec.growRatio ~= nil then flex.GrowRatio = tonumber(itemSpec.growRatio) end
+				if itemSpec.shrinkRatio ~= nil then flex.ShrinkRatio = tonumber(itemSpec.shrinkRatio) end
+				flex.Parent = itemFrame
+				itemFrame.Parent = container
+			end
+
+			container.Parent = parentInst
+			return { path = getFullPath(container) }
+		end)
+	end,
+	create_canvas_group_card = function(args)
+		return withRecording("ZulvakoCanvasCard", "Create CanvasGroup Card", function()
+			local parentInst = resolveOptionalParent(args.parent, StarterGui)
+			local card = Instance.new("CanvasGroup")
+			card.Name = tostring(args.name or "CanvasCard")
+			card.Size = parseUDim2(args.size, UDim2.fromOffset(320, 200))
+			card.Position = parseUDim2(args.position, UDim2.new(0.5, -160, 0.5, -100))
+			card.GroupTransparency = tonumber(args.groupTransparency) or 0
+			card.BorderSizePixel = 0
+
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, tonumber(args.cornerRadius) or 14)
+			corner.Parent = card
+
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = tonumber(args.strokeThickness) or 1.5
+			stroke.Color = parseColor3(args.strokeColor, Color3.fromRGB(56, 189, 248))
+			stroke.Parent = card
+
+			local grad = Instance.new("UIGradient")
+			if type(args.gradientColors) == "table" and #args.gradientColors >= 2 then
+				grad.Color = ColorSequence.new(parseColor3(args.gradientColors[1]), parseColor3(args.gradientColors[2]))
+			end
+			grad.Rotation = 45
+			grad.Parent = card
+
+			card.Parent = parentInst
+			return { path = getFullPath(card) }
+		end)
 	end,
 }
 
@@ -4646,6 +4802,81 @@ return RemoteRouter
 		end
 		return { total = passed + failed, passed = passed, failed = failed, allPassed = failed == 0, results = details }
 	end,
+	create_parallel_actor_pool = function(args)
+		return withRecording("ZulvakoParallelPool", "Create Parallel Actor Pool", function()
+			local parentInst = resolveOptionalParent(args.parent, ServerScriptService)
+			local poolFolder = Instance.new("Folder")
+			poolFolder.Name = tostring(args.poolName or "SimulationActorPool")
+
+			local cfg = Instance.new("ModuleScript")
+			cfg.Name = "SimulationConfig"
+			cfg.Source = tostring(args.configSource or "--!strict\nreturn { MaxDistance = 400 }\n")
+			cfg.Parent = poolFolder
+
+			local count = math.clamp(tonumber(args.workerCount) or 4, 1, 16)
+			for i = 1, count do
+				local actor = Instance.new("Actor")
+				actor.Name = "Worker_" .. tostring(i)
+				local worker = Instance.new("Script")
+				worker.Name = "SimulationWorker"
+				worker.Source = tostring(args.workerSource or "--!strict\n")
+				worker.Parent = actor
+				actor.Parent = poolFolder
+			end
+
+			poolFolder.Parent = parentInst
+			return { path = getFullPath(poolFolder), workerCount = count }
+		end)
+	end,
+	audit_place_performance = function(args)
+		local root = game
+		if args.root and args.root ~= "game" then
+			local resolved = resolvePath(args.root)
+			if resolved then root = resolved end
+		end
+		local preciseCount = 0
+		local decorativeWaste = 0
+		local particleRateSum = 0
+		local meshCount = 0
+		local unanchoredCount = 0
+		local scriptCount = 0
+		for _, inst in ipairs(getSafeDescendants(root)) do
+			if inst:IsA("MeshPart") then
+				meshCount += 1
+				if inst.CollisionFidelity == Enum.CollisionFidelity.PreciseConvexDecomposition then
+					preciseCount += 1
+				end
+				if not inst.CanCollide and (inst.CanTouch or inst.CanQuery) then
+					decorativeWaste += 1
+				end
+			elseif inst:IsA("BasePart") and not inst.Anchored then
+				unanchoredCount += 1
+			elseif inst:IsA("ParticleEmitter") and inst.Enabled then
+				particleRateSum += inst.Rate
+			elseif inst:IsA("LuaSourceContainer") then
+				scriptCount += 1
+			end
+		end
+		local issues = {}
+		if preciseCount > (tonumber(args.maxPreciseCollisions) or 10) then
+			table.insert(issues, "Too many PreciseConvexDecomposition MeshParts: " .. tostring(preciseCount))
+		end
+		if decorativeWaste > 0 then
+			table.insert(issues, "Non-colliding MeshParts with CanTouch/CanQuery enabled: " .. tostring(decorativeWaste))
+		end
+		if particleRateSum > (tonumber(args.maxParticleRate) or 500) then
+			table.insert(issues, "Active ParticleEmitter.Rate sum exceeds budget: " .. tostring(particleRateSum))
+		end
+		return {
+			meshParts = meshCount,
+			preciseCollisions = preciseCount,
+			decorativeQueryTouchWaste = decorativeWaste,
+			unanchoredParts = unanchoredCount,
+			activeParticleRateSum = particleRateSum,
+			scripts = scriptCount,
+			issues = issues,
+		}
+	end,
 }
 
 -- 14. EFFECTS (VFX & Gameplay Interactables)
@@ -4763,6 +4994,56 @@ Handlers.Effects = {
 			return { path = getFullPath(fx), className = cls }
 		end)
 	end,
+	create_vfx_layer_stack = function(args)
+		return withRecording("ZulvakoVfxStack", "Create VFX Layer Stack", function()
+			local parentInst = resolveOptionalParent(args.parent, workspace)
+			local anchor = Instance.new("Attachment")
+			anchor.Name = tostring(args.name or "VfxStack")
+			local layers = args.layers or {}
+
+			local core = Instance.new("ParticleEmitter")
+			core.Name = "Core"
+			core.Rate = tonumber(layers.coreRate) or 0
+			core.Color = parseColorSequence(args.color or "#38BDF8")
+			core.LightEmission = 0.85
+			if args.flipbookLayout and args.flipbookLayout ~= "None" then
+				local fb = parseEnum(Enum.ParticleFlipbookLayout, args.flipbookLayout)
+				if fb then core.FlipbookLayout = fb end
+			end
+			core.Parent = anchor
+
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Name = "Sparks"
+			sparks.Rate = tonumber(layers.sparksRate) or 0
+			sparks.Color = parseColorSequence(args.color or "#38BDF8")
+			sparks.LightEmission = 1
+			sparks.Parent = anchor
+
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Name = "Smoke"
+			smoke.Rate = tonumber(layers.smokeRate) or 8
+			smoke.Parent = anchor
+
+			if args.includeLight ~= false then
+				local light = Instance.new("PointLight")
+				light.Name = "VfxLight"
+				light.Color = parseColor3(args.color, Color3.fromRGB(56, 189, 248))
+				light.Brightness = tonumber(layers.lightBrightness) or 2
+				light.Range = tonumber(layers.lightRange) or 14
+				light.Parent = anchor
+			end
+
+			if args.includeHighlight then
+				local hl = Instance.new("Highlight")
+				hl.Name = "VfxHighlight"
+				hl.FillColor = parseColor3(args.color, Color3.fromRGB(56, 189, 248))
+				hl.Parent = parentInst
+			end
+
+			anchor.Parent = parentInst
+			return { path = getFullPath(anchor), preset = args.preset or "impact" }
+		end)
+	end,
 }
 
 -- 15. RIG (Characters, NPCs & Animations)
@@ -4851,6 +5132,63 @@ Handlers.Rig = {
 				hum.WalkSpeed = 16 * scale
 			end
 			return { path = getFullPath(rig), scale = rig:GetScale() }
+		end)
+	end,
+	create_keyframe_sequence = function(args)
+		return withRecording("ZulvakoKeyframeSeq", "Create KeyframeSequence", function()
+			local parentInst = resolveOptionalParent(args.parent, ReplicatedStorage)
+			local seq = Instance.new("KeyframeSequence")
+			seq.Name = tostring(args.name or "KeyframeSequence")
+			seq.Loop = args.looped == true
+			local prio = parseEnum(Enum.AnimationPriority, args.priority or "Action")
+			if prio then seq.Priority = prio end
+
+			for idx, kfSpec in ipairs(args.keyframes or {}) do
+				local kf = Instance.new("Keyframe")
+				kf.Name = "Key_" .. tostring(idx)
+				kf.Time = tonumber(kfSpec.time) or 0
+				for partName, rot in pairs(kfSpec.poses or {}) do
+					local pose = Instance.new("Pose")
+					pose.Name = tostring(partName)
+					local r = parseVector3(rot, Vector3.zero)
+					pose.CFrame = CFrame.Angles(math.rad(r.X), math.rad(r.Y), math.rad(r.Z))
+					pose.Parent = kf
+				end
+				kf.Parent = seq
+			end
+
+			seq.Parent = parentInst
+			return { path = getFullPath(seq), keyframeCount = #(args.keyframes or {}) }
+		end)
+	end,
+	setup_ik_control = function(args)
+		return withRecording("ZulvakoIKControl", "Setup IKControl", function()
+			local rig, err = resolvePath(args.rigPath)
+			if not rig then error(err) end
+			local hum = rig:FindFirstChildOfClass("Humanoid")
+			if not hum then error("No Humanoid found in " .. getFullPath(rig)) end
+			local ik = Instance.new("IKControl")
+			ik.Name = tostring(args.name or "IKControl")
+			local ikType = parseEnum(Enum.IKControlType, args.type or "Transform")
+			if ikType then ik.Type = ikType end
+			ik.Weight = tonumber(args.weight) or 1
+			ik.SmoothTime = tonumber(args.smoothTime) or 0.1
+			if args.chainRoot and args.chainRoot ~= "" then
+				ik.ChainRoot = rig:FindFirstChild(args.chainRoot, true)
+			end
+			if args.endEffector and args.endEffector ~= "" then
+				ik.EndEffector = rig:FindFirstChild(args.endEffector, true)
+			end
+			if args.target and args.target ~= "" then
+				local tgt = resolvePath(args.target)
+				if tgt then ik.Target = tgt end
+			end
+			if args.pole and args.pole ~= "" then
+				local pole = resolvePath(args.pole)
+				if pole then ik.Pole = pole end
+			end
+			ik.Parent = hum
+			return { path = getFullPath(ik) }
 		end)
 	end,
 }

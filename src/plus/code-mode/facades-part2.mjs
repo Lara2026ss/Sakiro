@@ -364,6 +364,10 @@ export const VM_PREFIX_PART2 = `
       worldHdriTune: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.world_hdri_tune", opts || {}),
       diagnosticOrbitCapture: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.diagnostic_orbit_capture", opts || {}),
       exportRoundtripCheck: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.export_roundtrip_check", opts || {}),
+      generateLods: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.generate_lods", opts || {}),
+      autoSplitRoblox: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.auto_split_roblox", opts || {}),
+      validateRobloxRig: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.validate_roblox_rig", opts || {}),
+      exportForRoblox: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.export_for_roblox", opts || {}),
     };
     const shunx = desktop;
     const debug = {

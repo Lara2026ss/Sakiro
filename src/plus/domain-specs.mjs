@@ -91,7 +91,7 @@ export const PLUS_DOMAIN_SPECS = [
   {
     name: "Blender",
     description:
-      "Estudio profesional Blender 5.x HD (Sakiro): pipeline obligatorio de 5 etapas con auto-refinamiento (plan -> blockout -> refine -> lookdev PBR -> auditQuality >= 85), motor componible BlenderEngine (26 ops incl. scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check), bmesh hard-surface/orgánico, imagen a 3D, export GLB/FBX y contact sheet 2x2.",
+      "Estudio profesional Blender 5.x HD (Sakiro): pipeline obligatorio de 5 etapas con auto-refinamiento (plan -> blockout -> refine -> lookdev PBR -> auditQuality >= 85), motor componible BlenderEngine (34 ops incl. generate_lods, auto_split_roblox, validate_roblox_rig, export_for_roblox, calibrate_camera, audit_likeness, measured_edit, params, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check), bmesh hard-surface/orgánico, imagen a 3D, export GLB/FBX y contact sheet 2x2.",
     starCapabilities: [
       "blender.hdBuild(spec, { export_format: 'glb', preview: true }) — Modelo 3D HD multi-parte auditado",
       "blender.fromImage(imagePath, { mode: 'relief'|'silhouette'|'reference' }) — Imagen a 3D offline",

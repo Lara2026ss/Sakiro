@@ -3,6 +3,7 @@
  */
 import crypto from "node:crypto";
 import { withNativeStudio } from "../roblox-core/core-helpers.mjs";
+import { UI_PRO_OPS } from "./ui-pro-domain.mjs";
 
 function clampInt(val, fallback, min, max) {
   const n = Number(val);
@@ -48,6 +49,7 @@ export function registerUiAndAssetsDomains(kernel) {
       list_guis: { description: "Lista todos los ScreenGui, BillboardGui y SurfaceGui en servicios de usuario." },
       toggle_visibility: { description: "Muestra u oculta (Enabled/Visible) una interfaz o elemento UI.", params: { path: "string", visible: "boolean" } },
       inspect_layout: { description: "Inspecciona AbsolutePosition, AbsoluteSize, AnchorPoint, Visible y ZIndex de un árbol UI.", params: { path: "string" } },
+      ...UI_PRO_OPS,
     },
   });
 

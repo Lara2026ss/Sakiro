@@ -11,6 +11,7 @@ import {
   scriptExtension,
   walkScriptFiles,
 } from "./core-helpers.mjs";
+import { LUAU_HUMAN_VALIDATOR_OPS } from "./luau-human-validator.mjs";
 
 export function registerScriptsAndLuauDomains(kernel) {
   kernel.registerDomain({
@@ -268,6 +269,7 @@ export function registerScriptsAndLuauDomains(kernel) {
           }
         },
       },
+      ...LUAU_HUMAN_VALIDATOR_OPS,
     },
   });
 }

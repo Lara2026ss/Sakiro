@@ -1,6 +1,8 @@
 /**
  * EXPERT DOMAINS v2.0: Effects (VFX & Interactables) & Rig (NPCs & Animations)
  */
+import { VFX_DOMAIN_OPS } from "./roblox-world/vfx-domain.mjs";
+import { ANIMATION_RIG_OPS } from "./roblox-world/animation-rig-domain.mjs";
 
 export function registerExpertDomains(kernel) {
   // 14. EFFECTS (VFX & Gameplay Interactables)
@@ -48,6 +50,7 @@ export function registerExpertDomains(kernel) {
         description: "Crea un efecto Fire, Smoke o Sparkles en una instancia.",
         params: { parent: "string", className: "Fire | Smoke | Sparkles", name: "string", color: "string|[r,g,b]", size: "number", properties: "object" },
       },
+      ...VFX_DOMAIN_OPS,
     },
   });
 
@@ -111,6 +114,7 @@ export function registerExpertDomains(kernel) {
           );
         },
       },
+      ...ANIMATION_RIG_OPS,
     },
   });
 }

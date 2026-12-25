@@ -32,9 +32,9 @@ test("Studio Domains Barrels: preservan catálogo exacto de subdominios y accion
   assert.deepEqual([...blenderMap.keys()], ["Blender", "BlenderStudio", "Pipeline", "BlenderHD", "BlenderEngine"]);
   assert.equal(Object.keys(blenderMap.get("Blender").operations).length, 38);
   assert.equal(Object.keys(blenderMap.get("BlenderStudio").operations).length, 21);
-  assert.equal(Object.keys(blenderMap.get("Pipeline").operations).length, 11);
+  assert.equal(Object.keys(blenderMap.get("Pipeline").operations).length, 12);
   assert.equal(Object.keys(blenderMap.get("BlenderHD").operations).length, 17);
-  assert.equal(Object.keys(blenderMap.get("BlenderEngine").operations).length, 26);
+  assert.equal(Object.keys(blenderMap.get("BlenderEngine").operations).length, 34);
 
   const coreMap = collectDomains(registerCoreDomains);
   assert.deepEqual([...coreMap.keys()], ["Studio", "Instances", "Properties", "Scripts", "Luau"]);
@@ -42,18 +42,18 @@ test("Studio Domains Barrels: preservan catálogo exacto de subdominios y accion
   assert.equal(Object.keys(coreMap.get("Instances").operations).length, 19);
   assert.equal(Object.keys(coreMap.get("Properties").operations).length, 14);
   assert.equal(Object.keys(coreMap.get("Scripts").operations).length, 23);
-  assert.equal(Object.keys(coreMap.get("Luau").operations).length, 6);
+  assert.equal(Object.keys(coreMap.get("Luau").operations).length, 7);
 
   const worldMap = collectDomains(registerWorldDomains);
   assert.deepEqual([...worldMap.keys()], ["World", "Terrain", "Lighting", "UI", "Assets", "Physics", "Selection", "Playtest"]);
   assert.equal(Object.keys(worldMap.get("World").operations).length, 26);
   assert.equal(Object.keys(worldMap.get("Terrain").operations).length, 15);
   assert.equal(Object.keys(worldMap.get("Lighting").operations).length, 8);
-  assert.equal(Object.keys(worldMap.get("UI").operations).length, 12);
+  assert.equal(Object.keys(worldMap.get("UI").operations).length, 15);
   assert.equal(Object.keys(worldMap.get("Assets").operations).length, 24);
   assert.equal(Object.keys(worldMap.get("Physics").operations).length, 10);
   assert.equal(Object.keys(worldMap.get("Selection").operations).length, 16);
-  assert.equal(Object.keys(worldMap.get("Playtest").operations).length, 23);
+  assert.equal(Object.keys(worldMap.get("Playtest").operations).length, 26);
 });
 
 test("Studio Domains Bugfixes: anti-inyección Luau, validación de rutas/URLs/IDs y vectores seguros", async () => {
