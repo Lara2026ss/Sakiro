@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix, Euler
 
 MODIFIERS = {
     "SUBSURF": {"levels", "render_levels", "subdivision_type"},
-    "BEVEL": {"width", "segments", "limit_method", "angle_limit"},
+    "BEVEL": {"width", "segments", "limit_method", "angle_limit", "profile", "use_clamp_overlap"},
     "SOLIDIFY": {"thickness", "offset", "use_even_offset"},
     "MIRROR": {"use_axis", "use_clip", "merge_threshold", "mirror_object"},
     "ARRAY": {"count", "relative_offset_displace", "use_relative_offset", "use_constant_offset", "constant_offset_displace"},
@@ -17,10 +17,14 @@ MODIFIERS = {
     "BOOLEAN": {"operation", "solver", "object"},
     "SHRINKWRAP": {"target", "wrap_method", "offset"},
     "WELD": {"merge_threshold"},
+    "WEIGHTED_NORMAL": {"keep_sharp", "weight"},
+    "REMESH": {"mode", "voxel_size", "octree_depth", "use_smooth_shade"},
+    "SCREW": {"axis", "angle", "steps", "render_steps", "screw_offset"},
+    "SIMPLE_DEFORM": {"deform_method", "deform_axis", "angle", "factor"},
     "TRIANGULATE": {"quad_method", "ngon_method"},
 }
 PRIMITIVES = {"box", "uv_sphere", "ico_sphere", "cylinder", "cone", "torus", "plane", "mesh", "curve", "empty", "camera", "area_light", "point_light", "sun_light"}
-GEOMETRY = {"extrude", "inset", "bevel", "subdivide", "smooth", "transform", "recalculate_normals", "merge_by_distance", "delete", "proportional", "taper", "append_geometry"}
+GEOMETRY = {"extrude", "inset", "bevel", "subdivide", "smooth", "transform", "recalculate_normals", "merge_by_distance", "delete", "proportional", "taper", "append_geometry", "symmetrize", "crease", "bisect_plane"}
 
 
 def object_named(name):
@@ -144,9 +148,19 @@ def selection(bm, domain, spec):
     if normal:
         if normal.length<1e-9 or domain=="EDGE": raise ValueError("normal requiere VERT o FACE y un vector no nulo.")
         normal.normalize()
+    sharp_rad = math.radians(float(spec["sharp_angle_deg"])) if "sharp_angle_deg" in spec else None
+    z_band = spec.get("z_band")
+    boundary_only = bool(spec.get("boundary", False))
     for e in seq:
         if indices is not None and e.index not in indices: continue
+        if boundary_only and domain=="EDGE" and not e.is_boundary: continue
+        if sharp_rad is not None:
+            if domain=="EDGE":
+                if not (len(e.link_faces)==2 and e.calc_face_angle(0.0)>=sharp_rad): continue
+            elif domain=="FACE":
+                if not any(len(ed.link_faces)==2 and ed.calc_face_angle(0.0)>=sharp_rad for ed in e.edges): continue
         co=e.co if domain=="VERT" else (e.verts[0].co+e.verts[1].co)*.5 if domain=="EDGE" else e.calc_center_median()
+        if z_band and (len(z_band)!=2 or co.z<float(z_band[0]) or co.z>float(z_band[1])): continue
         if bounds and any(co[i]<bounds[0][i] or co[i]>bounds[1][i] for i in range(3)): continue
         if normal and e.normal.dot(normal)<float(spec.get("min_dot",.8)): continue
         if "material_index" in spec and domain=="FACE" and e.material_index!=int(spec["material_index"]): continue
@@ -188,7 +202,21 @@ def edit_mesh(obj,op):
         elif kind=="bevel":
             if domain!="EDGE": raise ValueError("bevel requiere EDGE.")
             bmesh.ops.bevel(bm,geom=elems,offset=float(op.get("width",.02)),
-                segments=max(1,min(12,int(op.get("segments",3)))),affect="EDGES",clamp_overlap=True)
+                segments=max(1,min(12,int(op.get("segments",3)))),profile=float(op.get("profile",.5)),affect="EDGES",clamp_overlap=True)
+        elif kind=="crease":
+            if domain!="EDGE": raise ValueError("crease requiere EDGE.")
+            layer=bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+            val=max(0.0,min(1.0,float(op.get("value",1.0))))
+            for e in elems: e[layer]=val
+        elif kind=="symmetrize":
+            direction=str(op.get("direction","NEGATIVE_X")).upper()
+            bmesh.ops.symmetrize(bm,input=list(bm.verts)+list(bm.edges)+list(bm.faces),direction=direction,dist=float(op.get("distance",.001)))
+        elif kind=="bisect_plane":
+            bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                plane_co=vec(op.get("plane_co"),(0,0,0)),plane_no=vec(op.get("plane_no"),(1,0,0)),
+                use_snap_center=True,clear_inner=bool(op.get("clear_inner",False)),clear_outer=bool(op.get("clear_outer",False)))
+            if op.get("use_fill"):
+                bmesh.ops.holes_fill(bm,edges=[e for e in bm.edges if e.is_boundary],sides=0)
         elif kind=="subdivide":
             edges=set()
             for e in elems:
@@ -291,8 +319,8 @@ def material(op):
     if not name: raise ValueError("Falta nombre de material.")
     mat=bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes=True
-    bs=mat.node_tree.nodes.get("Principled BSDF")
-    if not bs: raise ValueError("El material existente no tiene un Principled BSDF con ese nombre.")
+    bs=next((n for n in mat.node_tree.nodes if n.type=="BSDF_PRINCIPLED"),None)
+    if not bs: raise ValueError("El material existente no tiene un nodo Principled BSDF.")
     for key,socket in (("color","Base Color"),("roughness","Roughness"),("metallic","Metallic"),
                        ("coat","Coat Weight"),("transmission","Transmission Weight")):
         if key not in op: continue

@@ -1,6 +1,6 @@
 /**
  * ZULVAKO BLENDER ENGINE v2 — Composable Non-Preset MCP Domain
- * 26 progressive authoring operations backed by studio/scripts/blender_engine/.
+ * 34 progressive authoring + Roblox Studio export operations backed by studio/scripts/blender_engine/.
  */
 import {
   engineSessionInit,
@@ -29,6 +29,14 @@ import {
   engineWorldHdriTune,
   engineDiagnosticOrbitCapture,
   engineExportRoundtripCheck,
+  engineGenerateLods,
+  engineAutoSplitRoblox,
+  engineValidateRobloxRig,
+  engineExportForRoblox,
+  engineCalibrateCamera,
+  engineAuditLikeness,
+  engineMeasuredEdit,
+  engineParams,
 } from "../../../../src/plus/blender-engine.mjs";
 
 export function registerBlenderEngineDomain(kernel) {
@@ -63,6 +71,14 @@ export function registerBlenderEngineDomain(kernel) {
       world_hdri_tune: { description: "Ajusta rotación, fuerza y tinte de temperatura del nodo Background/World HDRI.", params: { workspace_dir: "string", rotation_deg: "number", strength: "number", temperature_tint: "number|number[]" }, local: ({ args }) => engineWorldHdriTune(args) },
       diagnostic_orbit_capture: { description: "Captura un cuadro diagnóstico desde (azimuth_deg, elevation_deg, distance) usando cámara temporal.", params: { workspace_dir: "string", azimuth_deg: "number", elevation_deg: "number", distance: "number", width: "number", height: "number", engine: "string", samples: "number" }, local: ({ args }) => engineDiagnosticOrbitCapture(args) },
       export_roundtrip_check: { description: "Valida un GLB exportado re-importándolo en colección temporal aislada (tris, UVs, bbox).", params: { workspace_dir: "string", glb_path: "string", expected_dims_m: "number[3]", max_tris: "number" }, local: ({ args }) => engineExportRoundtripCheck(args) },
+      generate_lods: { description: "Genera cadena LOD0/LOD1/LOD2 en colecciones usando DECIMATE + WEIGHTED_NORMAL (Blender 5.x safe).", params: { workspace_dir: "string", objects: "array", ratios: "number[]" }, local: ({ args }) => engineGenerateLods(args) },
+      auto_split_roblox: { description: "Divide mallas high-poly por material, partes sueltas o bisección espacial para mantener cada MeshPart <= max_tris_per_part.", params: { workspace_dir: "string", objects: "array", max_tris_per_part: "number" }, local: ({ args }) => engineAutoSplitRoblox(args) },
+      validate_roblox_rig: { description: "Valida jerarquía, nombres canónicos R15/R6, escala y base Z=0 de una armadura para Roblox.", params: { workspace_dir: "string", name: "string", rig_type: "R15|R6" }, local: ({ args }) => engineValidateRobloxRig(args) },
+      export_for_roblox: { description: "Pipeline completo Roblox Studio: aplica transforms, calibra metros->studs (0.28m/stud), grounding Z=0, auto-split, LODs opcionales, rig check, manifiesto SurfaceAppearance PBR, export GLB/FBX y roundtrip check.", params: { workspace_dir: "string", out_dir: "string", name: "string", fmt: "glb|fbx|both", stud_scale: "number", max_tris_per_part: "number", generate_lods: "boolean", rig_type: "R15|R6" }, local: ({ args }) => engineExportForRoblox(args) },
+      calibrate_camera: { description: "Barre ángulos (azimuth/elevation) con Workbench transparente para calibrar la cámara contra una imagen de referencia y guarda camera_calibration.json.", params: { workspace_dir: "string", image_path: "string", crop: "number[4]", threshold: "number", azimuths: "number[]", elevations: "number[]", ortho: "boolean" }, local: ({ args }) => engineCalibrateCamera(args) },
+      audit_likeness: { description: "Mide parecido real 0..100 contra la imagen de referencia (IoU silueta 45%, aspecto 15%, color 25%, perfil 4 zonas 15%), genera panel comparativo PNG + mapa ASCII y guarda likeness_history.json.", params: { workspace_dir: "string", image_path: "string", crop: "number[4]", threshold: "number", azimuth_deg: "number", elevation_deg: "number", target_score: "number" }, local: ({ args }) => engineAuditLikeness(args) },
+      measured_edit: { description: "Aplica UN edit incremental (update_material/mesh_edit/modifier_stack/object_transform), re-mide parecido en la misma cámara calibrada y conserva el checkpoint SOLO si mejora (si empeora hace rollback automático).", params: { workspace_dir: "string", image_path: "string", edit: "object", stage: "string", min_improvement: "number" }, local: ({ args }) => engineMeasuredEdit(args) },
+      params: { description: "Lee o actualiza parámetros nombrados por parte (params.json) para ajustes pequeños y repetibles sin reescribir scripts completos.", params: { workspace_dir: "string", op: "get|set", updates: "object" }, local: ({ args }) => engineParams(args) },
     },
   });
 }

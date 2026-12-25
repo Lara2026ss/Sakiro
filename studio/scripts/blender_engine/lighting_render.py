@@ -67,6 +67,12 @@ def setup_lighting(objs=None, preset="studio"):
             bg.inputs["Strength"].default_value = 0.65
 
     def _area(name, offset, energy, color, size):
+        old = bpy.data.objects.get(name)
+        if old is not None:
+            old_data = old.data
+            bpy.data.objects.remove(old, do_unlink=True)
+            if old_data and old_data.users == 0:
+                bpy.data.lights.remove(old_data)
         ld = bpy.data.lights.new(name, type="AREA")
         ld.energy = float(energy) * max(1.0, radius * radius)
         ld.color = color
@@ -86,7 +92,7 @@ def setup_lighting(objs=None, preset="studio"):
     return {"preset": p, "radius": round(radius, 3)}
 
 
-def tune_world_hdri(rotation_deg=0.0, strength=None, temperature_tint=None):
+def tune_world_hdri(rotation_deg=0.0, strength=None, temperature_tint=None, hdri_path=None):
     scene = bpy.context.scene
     if scene.world is None:
         scene.world = bpy.data.worlds.new("ZEngineWorld")
@@ -97,6 +103,10 @@ def tune_world_hdri(rotation_deg=0.0, strength=None, temperature_tint=None):
         bg = nt.nodes.new("ShaderNodeBackground")
         out = next((n for n in nt.nodes if n.type == "OUTPUT_WORLD"), None) or nt.nodes.new("ShaderNodeOutputWorld")
         nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    if hdri_path and os.path.exists(str(hdri_path)):
+        env_node = next((n for n in nt.nodes if n.type == "TEX_ENVIRONMENT"), None) or nt.nodes.new("ShaderNodeTexEnvironment")
+        env_node.image = bpy.data.images.load(os.path.abspath(str(hdri_path)), check_existing=True)
+        nt.links.new(env_node.outputs["Color"], bg.inputs["Color"])
     if strength is not None:
         bg.inputs["Strength"].default_value = float(strength)
     env_node = next((n for n in nt.nodes if n.type == "TEX_ENVIRONMENT"), None)

@@ -72,6 +72,28 @@ def _blueprint_path(workspace_dir):
     return os.path.join(workspace_dir, "blueprint.json")
 
 
+def _params_path(workspace_dir):
+    return os.path.join(workspace_dir, "params.json")
+
+
+def load_params(workspace_dir):
+    pp = _params_path(workspace_dir)
+    if not os.path.exists(pp):
+        return {}
+    with open(pp, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def set_params(workspace_dir, updates):
+    os.makedirs(workspace_dir, exist_ok=True)
+    curr = load_params(workspace_dir)
+    if isinstance(updates, dict):
+        curr.update(updates)
+    with open(_params_path(workspace_dir), "w", encoding="utf-8") as f:
+        json.dump(curr, f, indent=2)
+    return {"ok": True, "params_path": _params_path(workspace_dir), "params": curr}
+
+
 def init_session(workspace_dir, name="Asset", style="photoreal", target_dims_m=None):
     os.makedirs(workspace_dir, exist_ok=True)
     clear_scene()
@@ -232,20 +254,72 @@ def _snapshot_path(workspace_dir):
     return os.path.join(workspace_dir, "last_snapshot.json")
 
 
+def list_checkpoints(workspace_dir):
+    meta = load_meta(workspace_dir)
+    items = []
+    for chk in meta.get("checkpoints") or []:
+        fp = os.path.join(workspace_dir, chk.get("file", ""))
+        items.append({
+            "stage": chk.get("stage"),
+            "file": chk.get("file"),
+            "exists": os.path.exists(fp),
+            "bytes": os.path.getsize(fp) if os.path.exists(fp) else 0,
+        })
+    return {"ok": True, "active_stage": meta.get("active_stage"), "checkpoints": items}
+
+
 def snapshot_scene():
     objects = {}
     for o in bpy.data.objects:
         loc = o.matrix_world.translation
-        verts = len(o.data.vertices) if (o.type == "MESH" and o.data) else 0
+        is_mesh = o.type == "MESH" and o.data is not None
         objects[o.name] = {
             "type": o.type,
-            "verts": verts,
+            "parent": o.parent.name if o.parent else None,
+            "verts": len(o.data.vertices) if is_mesh else 0,
+            "edges": len(o.data.edges) if is_mesh else 0,
+            "faces": len(o.data.polygons) if is_mesh else 0,
             "loc": [round(float(loc.x), 3), round(float(loc.y), 3), round(float(loc.z), 3)],
+            "dims_m": [round(float(o.dimensions.x), 3), round(float(o.dimensions.y), 3), round(float(o.dimensions.z), 3)],
+            "modifiers": [m.type for m in o.modifiers],
+            "materials": [m.name for m in o.data.materials if m] if hasattr(o.data, "materials") and o.data else [],
         }
     return {
         "objects": objects,
         "materials": sorted(m.name for m in bpy.data.materials),
     }
+
+
+def inspect_object(name):
+    obj = bpy.data.objects.get(str(name or ""))
+    if obj is None:
+        return {"ok": False, "code": "OBJECT_NOT_FOUND", "error": f"Object not found: {name}"}
+    info = {
+        "ok": True,
+        "name": obj.name,
+        "type": obj.type,
+        "parent": obj.parent.name if obj.parent else None,
+        "collections": [c.name for c in obj.users_collection],
+        "location": [round(float(x), 4) for x in obj.location],
+        "rotation_deg": [round(math.degrees(x), 2) for x in obj.rotation_euler],
+        "scale": [round(float(x), 4) for x in obj.scale],
+        "dimensions_m": [round(float(x), 4) for x in obj.dimensions],
+        "modifiers": [{"name": m.name, "type": m.type} for m in obj.modifiers],
+        "materials": [m.name for m in obj.data.materials if m] if hasattr(obj.data, "materials") and obj.data else [],
+        "vertex_groups": [vg.name for vg in obj.vertex_groups] if hasattr(obj, "vertex_groups") else [],
+    }
+    if obj.type == "MESH" and obj.data:
+        me = obj.data
+        info.update({
+            "vertices": len(me.vertices),
+            "edges": len(me.edges),
+            "faces": len(me.polygons),
+            "tris": sum(max(1, len(p.vertices) - 2) for p in me.polygons),
+            "uv_layers": [u.name for u in me.uv_layers],
+            "color_attributes": [a.name for a in getattr(me, "color_attributes", [])],
+            "has_shape_keys": bool(me.shape_keys),
+        })
+    return info
 
 
 def scene_diff(workspace_dir=None, baseline=None, save_snapshot=True):
@@ -263,14 +337,30 @@ def scene_diff(workspace_dir=None, baseline=None, save_snapshot=True):
     removed_objects = sorted(k for k in prev_objs if k not in curr_objs)
     modified_objects = []
     for k in sorted(curr_objs):
-        if k in prev_objs and (curr_objs[k].get("verts") != prev_objs[k].get("verts") or curr_objs[k].get("loc") != prev_objs[k].get("loc")):
-            modified_objects.append({
-                "name": k,
-                "verts_before": prev_objs[k].get("verts", 0),
-                "verts_after": curr_objs[k].get("verts", 0),
-                "loc_before": prev_objs[k].get("loc"),
-                "loc_after": curr_objs[k].get("loc"),
-            })
+        if k in prev_objs:
+            po, co = prev_objs[k], curr_objs[k]
+            changed = (
+                po.get("verts") != co.get("verts")
+                or po.get("faces") != co.get("faces")
+                or po.get("loc") != co.get("loc")
+                or po.get("modifiers") != co.get("modifiers")
+                or po.get("materials") != co.get("materials")
+                or po.get("parent") != co.get("parent")
+                or po.get("dims_m") != co.get("dims_m")
+            )
+            if changed:
+                modified_objects.append({
+                    "name": k,
+                    "verts_before": po.get("verts", 0),
+                    "verts_after": co.get("verts", 0),
+                    "faces_before": po.get("faces", 0),
+                    "faces_after": co.get("faces", 0),
+                    "loc_before": po.get("loc"),
+                    "loc_after": co.get("loc"),
+                    "modifiers_before": po.get("modifiers"),
+                    "modifiers_after": co.get("modifiers"),
+                    "materials_after": co.get("materials"),
+                })
     prev_mats = set(prev.get("materials") or [])
     added_materials = sorted(m for m in curr["materials"] if m not in prev_mats)
     if save_snapshot and workspace_dir:
@@ -336,7 +426,12 @@ def inspect_node_graph(target_name, kind="material", max_nodes=80):
                 sv = _scalar_value(s.default_value)
                 if sv is not None:
                     inputs[s.name] = sv
-        nodes.append({"name": n.name, "bl_idname": n.bl_idname, "inputs": inputs})
+        entry = {"name": n.name, "bl_idname": n.bl_idname, "inputs": inputs}
+        if n.type == "VALTORGB" and hasattr(n, "color_ramp"):
+            entry["stops"] = [{"pos": round(float(el.position), 4), "color": [round(float(c), 4) for c in el.color]} for el in n.color_ramp.elements]
+        elif n.type == "TEX_IMAGE" and getattr(n, "image", None):
+            entry["image"] = {"name": n.image.name, "filepath": n.image.filepath, "colorspace": n.image.colorspace_settings.name}
+        nodes.append(entry)
     links = [
         {"from_node": l.from_node.name, "from_socket": l.from_socket.name, "to_node": l.to_node.name, "to_socket": l.to_socket.name}
         for l in nt.links

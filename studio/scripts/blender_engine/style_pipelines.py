@@ -17,6 +17,15 @@ MATERIAL_RECIPES = {
     "glass": {"color": (0.92, 0.96, 0.98, 1.0), "metallic": 0.0, "roughness": 0.04, "transmission": 0.95, "ior": 1.52, "bump": 0.0},
     "clay_pastel": {"color": (0.86, 0.72, 0.68, 1.0), "metallic": 0.0, "roughness": 0.68, "sss": 0.18, "bump": 0.04, "scale": 90.0},
     "emissive_warm": {"color": (1.0, 0.82, 0.56, 1.0), "metallic": 0.0, "roughness": 0.2, "emission": 6.0, "bump": 0.0},
+    # Automotive PBR recipes (Blender 5.x socket names)
+    "car_paint_clearcoat": {"color": (0.06, 0.22, 0.58, 1.0), "metallic": 0.62, "roughness": 0.18, "coat": 1.0, "coat_rough": 0.03, "bump": 0.006, "scale": 220.0},
+    "automotive_glass": {"color": (0.76, 0.86, 0.90, 1.0), "metallic": 0.0, "roughness": 0.03, "transmission": 0.92, "ior": 1.52, "coat": 0.8, "coat_rough": 0.02, "bump": 0.0},
+    "headlight_optic": {"color": (0.96, 0.98, 1.0, 1.0), "metallic": 0.0, "roughness": 0.05, "transmission": 0.85, "ior": 1.49, "coat": 1.0, "coat_rough": 0.02, "emission": 2.5, "emission_color": (1.0, 0.97, 0.90, 1.0), "bump": 0.0},
+    "tire_rubber": {"color": (0.055, 0.055, 0.06, 1.0), "metallic": 0.0, "roughness": 0.82, "bump": 0.09, "scale": 160.0},
+    "brake_caliper_metal": {"color": (0.78, 0.08, 0.06, 1.0), "metallic": 0.85, "roughness": 0.28, "coat": 0.6, "coat_rough": 0.08, "bump": 0.025, "scale": 75.0},
+    # Urban / architectural PBR recipes
+    "urban_concrete_ao": {"color": (0.50, 0.49, 0.46, 1.0), "metallic": 0.0, "roughness": 0.86, "bump": 0.11, "scale": 16.0},
+    "facade_plaster_wear": {"color": (0.78, 0.74, 0.67, 1.0), "metallic": 0.0, "roughness": 0.78, "bump": 0.065, "scale": 28.0},
 }
 
 
@@ -47,6 +56,54 @@ def build_material(name, style="photoreal", recipe=None, base_color=None, overri
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     out.location = (520, 0)
+
+    if st in ("dither_npr",) or str(recipe or "").lower() == "dither_npr":
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.location = (-420, 120)
+        _set_input(bsdf, "Base Color", color)
+        _set_input(bsdf, "Roughness", float(ov.get("roughness", 0.55)))
+        s2r = nt.nodes.new("ShaderNodeShaderToRGB")
+        s2r.location = (-180, 120)
+
+        tc_d = nt.nodes.new("ShaderNodeTexCoord")
+        tc_d.location = (-680, -180)
+        dither_noise = nt.nodes.new("ShaderNodeTexNoise")
+        dither_noise.location = (-460, -180)
+        _set_input(dither_noise, "Scale", float(ov.get("dither_scale", 120.0)))
+        _set_input(dither_noise, "Detail", 1.0)
+        _set_input(dither_noise, "Roughness", 0.5)
+        nt.links.new(tc_d.outputs["Object"], dither_noise.inputs["Vector"])
+
+        dither_bias = nt.nodes.new("ShaderNodeMath")
+        dither_bias.operation = "SUBTRACT"
+        dither_bias.location = (-260, -180)
+        dither_bias.inputs.get("Value").default_value = 0.0
+        nt.links.new(dither_noise.outputs["Fac"], dither_bias.inputs[0])
+        dither_bias.inputs[1].default_value = 0.5
+
+        dither_mul = nt.nodes.new("ShaderNodeMath")
+        dither_mul.operation = "MULTIPLY"
+        dither_mul.location = (-80, -180)
+        nt.links.new(dither_bias.outputs["Value"], dither_mul.inputs[0])
+        dither_mul.inputs[1].default_value = float(ov.get("dither_strength", 0.16))
+
+        luma_add = nt.nodes.new("ShaderNodeMath")
+        luma_add.operation = "ADD"
+        luma_add.location = (90, 40)
+        nt.links.new(s2r.outputs["Color"], luma_add.inputs[0])
+        nt.links.new(dither_mul.outputs["Value"], luma_add.inputs[1])
+
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.location = (270, 60)
+        ramp.color_ramp.interpolation = str(ov.get("ramp_interpolation", "CONSTANT")).upper()
+        ramp.color_ramp.elements[0].position = float(ov.get("shadow_stop", 0.0))
+        ramp.color_ramp.elements[0].color = (color[0] * 0.28, color[1] * 0.30, color[2] * 0.38, 1.0)
+        ramp.color_ramp.elements[1].position = float(ov.get("lit_stop", 0.45))
+        ramp.color_ramp.elements[1].color = color
+        nt.links.new(bsdf.outputs["BSDF"], s2r.inputs["Shader"])
+        nt.links.new(luma_add.outputs["Value"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], out.inputs["Surface"])
+        return mat
 
     if st in ("npr_2d", "toon", "cel", "anime"):
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -141,13 +198,107 @@ def build_material(name, style="photoreal", recipe=None, base_color=None, overri
         _set_input(bsdf, "IOR", float(ov.get("ior", rec.get("ior", 1.52))))
     em = float(ov.get("emission", rec.get("emission", 0.0)))
     if em > 0.0:
-        _set_input(bsdf, "Emission Color", color)
+        em_col = _rgba(ov.get("emission_color") or rec.get("emission_color") or color)
+        _set_input(bsdf, "Emission Color", em_col)
         _set_input(bsdf, "Emission Strength", em)
+    alpha = ov.get("alpha", rec.get("alpha"))
+    if alpha is not None:
+        _set_input(bsdf, "Alpha", max(0.0, min(1.0, float(alpha))))
+    aniso = ov.get("anisotropic", rec.get("anisotropic"))
+    if aniso is not None:
+        _set_input(bsdf, "Anisotropic", max(0.0, min(1.0, float(aniso))))
+
+    textures = ov.get("textures") or {}
+    if isinstance(textures, dict) and textures:
+        import os
+        tex_specs = (
+            ("base_color", "Base Color", "sRGB", False, 240),
+            ("roughness", "Roughness", "Non-Color", False, -60),
+            ("metallic", "Metallic", "Non-Color", False, -260),
+            ("emission", "Emission Color", "sRGB", False, 40),
+            ("normal", "Normal", "Non-Color", True, -460),
+        )
+        for key, sock_name, cspace, is_norm, y_off in tex_specs:
+            tpath = textures.get(key)
+            if not tpath or not os.path.exists(str(tpath)):
+                continue
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.location = (-520, y_off)
+            img = bpy.data.images.load(os.path.abspath(str(tpath)), check_existing=True)
+            try:
+                img.colorspace_settings.name = cspace
+            except Exception:
+                pass
+            tex.image = img
+            if is_norm:
+                nmap = nt.nodes.new("ShaderNodeNormalMap")
+                nmap.location = (-220, y_off)
+                nt.links.new(tex.outputs["Color"], nmap.inputs["Color"])
+                nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+            elif bsdf.inputs.get(sock_name):
+                nt.links.new(tex.outputs["Color"], bsdf.inputs[sock_name])
     return mat
 
 
+def update_material(name, updates):
+    """Non-destructively update Principled BSDF sockets on an existing material."""
+    mat = bpy.data.materials.get(str(name or ""))
+    if not mat:
+        return {"ok": False, "code": "MATERIAL_NOT_FOUND", "error": f"Material not found: {name}"}
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if not bsdf:
+        return {"ok": False, "code": "NO_BSDF", "error": f"Material '{name}' has no Principled BSDF node."}
+    keymap = {
+        "base_color": "Base Color",
+        "color": "Base Color",
+        "metallic": "Metallic",
+        "roughness": "Roughness",
+        "coat": "Coat Weight",
+        "coat_roughness": "Coat Roughness",
+        "sss": "Subsurface Weight",
+        "transmission": "Transmission Weight",
+        "ior": "IOR",
+        "alpha": "Alpha",
+        "anisotropic": "Anisotropic",
+        "emission_color": "Emission Color",
+        "emission_strength": "Emission Strength",
+    }
+    updated = []
+    for k, v in (updates or {}).items():
+        sock_name = keymap.get(str(k).lower(), str(k))
+        sock = bsdf.inputs.get(sock_name)
+        if sock is None:
+            continue
+        if sock_name in ("Base Color", "Emission Color") and isinstance(v, (list, tuple)):
+            rgba = _rgba(v)
+            sock.default_value = rgba
+            # Also propagate into upstream Mix / AmbientOcclusion nodes when Base Color is linked!
+            if sock.is_linked and sock_name == "Base Color":
+                src = sock.links[0].from_node
+                if src.type == "MIX" and len(src.inputs) > 6:
+                    src.inputs[6].default_value = rgba
+                for node in nt.nodes:
+                    if node.type == "AMBIENT_OCCLUSION" and node.inputs.get("Color"):
+                        node.inputs["Color"].default_value = rgba
+        elif sock_name == "Roughness" and sock.is_linked:
+            r_val = float(v)
+            sock.default_value = r_val
+            src = sock.links[0].from_node
+            if src.type == "MAP_RANGE":
+                if src.inputs.get("To Min"):
+                    src.inputs["To Min"].default_value = max(0.02, r_val - 0.04)
+                if src.inputs.get("To Max"):
+                    src.inputs["To Max"].default_value = min(0.98, r_val + 0.04)
+        else:
+            sock.default_value = v
+        updated.append(sock_name)
+    return {"ok": True, "material": mat.name, "updated_sockets": updated}
+
+
 def add_inverted_hull_outline(obj, thickness=0.004, color=(0.02, 0.02, 0.03, 1.0)):
-    """Classic clean anime/2D NPR inverted-hull outline using Solidify + flipped normals."""
+    """Classic clean anime/2D NPR inverted-hull outline using Solidify + flipped normals (idempotent)."""
     if not obj or obj.type != "MESH":
         return None
     mat = bpy.data.materials.get("ZInkOutlineMat")
@@ -162,7 +313,7 @@ def add_inverted_hull_outline(obj, thickness=0.004, color=(0.02, 0.02, 0.03, 1.0
     if mat.name not in [m.name for m in obj.data.materials if m]:
         obj.data.materials.append(mat)
     idx = list(obj.data.materials).index(mat)
-    mod = obj.modifiers.new("Z_InkOutline", "SOLIDIFY")
+    mod = obj.modifiers.get("Z_InkOutline") or obj.modifiers.new("Z_InkOutline", "SOLIDIFY")
     mod.thickness = float(thickness)
     mod.offset = 1.0
     mod.use_flip_normals = True

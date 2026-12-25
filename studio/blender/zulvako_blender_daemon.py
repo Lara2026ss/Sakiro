@@ -919,16 +919,40 @@ def _handle_command(req):
         cutter = bpy.data.objects.get(params.get("cutter", ""))
         if not target or not cutter:
             return {"ok": False, "error": "Both 'target' and 'cutter' objects must exist"}
+        if target.type != "MESH" or cutter.type != "MESH":
+            return {"ok": False, "error": "Both 'target' and 'cutter' must be MESH objects"}
+        if target.data.shape_keys:
+            return {"ok": False, "error": "Target mesh has shape keys; remove or edit a copy before boolean_op."}
         op = str(params.get("operation") or params.get("mode") or "DIFFERENCE").upper()
         mod = target.modifiers.new(name="ZulvakoBoolean", type="BOOLEAN")
         mod.operation = op
+        if hasattr(mod, "solver"):
+            mod.solver = str(params.get("solver") or "EXACT").upper()
         mod.object = cutter
+        non_manifold_edges = None
         if params.get("apply", True):
             _select_only([target])
             bpy.ops.object.modifier_apply(modifier=mod.name)
+            bm_chk = bmesh.new()
+            try:
+                bm_chk.from_mesh(target.data)
+                if len(bm_chk.faces) > 0:
+                    bmesh.ops.recalc_face_normals(bm_chk, faces=list(bm_chk.faces))
+                non_manifold_edges = sum(1 for e in bm_chk.edges if not e.is_manifold)
+                bm_chk.to_mesh(target.data)
+            finally:
+                bm_chk.free()
+            target.data.update()
         if params.get("deleteCutter", True):
             bpy.data.objects.remove(cutter, do_unlink=True)
-        return {"ok": True, "target": target.name, "mode": op, "triangles": _count_tris(target)}
+        return {
+            "ok": True,
+            "target": target.name,
+            "mode": op,
+            "triangles": _count_tris(target),
+            "non_manifold_edges": non_manifold_edges,
+            "is_manifold": (non_manifold_edges == 0) if non_manifold_edges is not None else None,
+        }
 
     if action == "auto_uv_unwrap":
         names = params.get("objects") or ([params["object"]] if params.get("object") else [o.name for o in bpy.context.scene.objects if o.type == "MESH"])
@@ -1274,12 +1298,15 @@ def _handle_command(req):
         return {"ok": True, "object": obj.name, "resolution": res, "bakedFiles": baked}
 
     if action == "execute_python":
+        import time as _time
+        from mathutils import Matrix, Quaternion
         code = params.get("code", "")
         if not code.strip():
             return {"ok": False, "error": "Empty python code"}
+        t0 = _time.perf_counter()
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
-        script_file = params.get("filePath") or "<zulvako_blender_mcp>"
+        script_file = params.get("filePath") or "<sakiro_blender_mcp>"
         ns = {
             "__name__": "__main__",
             "__file__": script_file,
@@ -1288,23 +1315,49 @@ def _handle_command(req):
             "math": math,
             "Vector": Vector,
             "Euler": Euler,
+            "Matrix": Matrix,
+            "Quaternion": Quaternion,
+            "scene": _get_scene(),
             "RESULT": None,
         }
         try:
+            _scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+            if os.path.isdir(_scripts_dir) and _scripts_dir not in sys.path:
+                sys.path.insert(0, _scripts_dir)
+            from blender_engine import (
+                session_manager as sm,
+                geometry_ops as go,
+                style_pipelines as sp,
+                rig_anim_camera as rac,
+                lighting_render as lr,
+                quality_auditor as qa,
+            )
+            ns.update({"sm": sm, "go": go, "sp": sp, "rac": rac, "lr": lr, "qa": qa})
+        except Exception:
+            pass
+        if not IS_BACKGROUND and params.get("undoPush", True):
+            try:
+                bpy.ops.ed.undo_push(message="Sakiro execute_python")
+            except Exception:
+                pass
+        try:
             with redirect_stdout(stdout_buf), redirect_stderr(stderr_buf):
                 exec(compile(code, script_file, "exec"), ns, ns)
+            _refresh_live_viewports()
             return {
                 "ok": True,
                 "stdout": stdout_buf.getvalue(),
                 "stderr": stderr_buf.getvalue(),
                 "result": ns.get("RESULT"),
-                "scene_summary": {"object_count": len(bpy.context.scene.objects), "filepath": bpy.data.filepath},
+                "duration_ms": round((_time.perf_counter() - t0) * 1000.0, 2),
+                "scene_summary": {"object_count": len(_get_scene().objects), "filepath": bpy.data.filepath},
             }
         except Exception:
             return {
                 "ok": False,
                 "stdout": stdout_buf.getvalue(),
                 "stderr": stderr_buf.getvalue(),
+                "duration_ms": round((_time.perf_counter() - t0) * 1000.0, 2),
                 "error": traceback.format_exc(),
             }
 
@@ -1409,63 +1462,63 @@ def _handle_command(req):
         obj = bpy.data.objects.get(params.get("object") or params.get("name") or "")
         if not obj or obj.type != "MESH":
             return {"ok": False, "error": f"Mesh object not found: {params.get('object') or params.get('name')}"}
+        if obj.data.shape_keys:
+            return {"ok": False, "error": "Mesh has shape keys; edit a copy without shape keys before changing topology."}
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
         op = str(params.get("editOp") or params.get("mode") or "shade_smooth").lower()
         _select_only([obj])
-        bm = bmesh.new()
-        bm.from_mesh(obj.data)
-
-        if op == "subdivide":
-            cuts = max(1, min(6, int(params.get("cuts", 1))))
-            smooth = float(params.get("smoothness", 0.0))
-            bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, smooth=smooth, use_grid_fill=True)
-            bm.to_mesh(obj.data)
-        elif op == "bevel_edges":
-            offset = float(params.get("offset", 0.05))
-            segments = max(1, min(8, int(params.get("segments", 2))))
-            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=offset, segments=segments, affect="EDGES")
-            bm.to_mesh(obj.data)
-        elif op == "extrude_top":
-            dist = float(params.get("distance", 0.5))
-            top_faces = [f for f in bm.faces if f.normal.z > 0.6]
-            if top_faces:
-                res = bmesh.ops.extrude_face_region(bm, geom=top_faces)
-                verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
-                bmesh.ops.translate(bm, vec=Vector((0, 0, dist)), verts=verts)
-                bm.to_mesh(obj.data)
-        elif op == "recalc_normals":
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-            bm.to_mesh(obj.data)
-        elif op == "triangulate":
-            bmesh.ops.triangulate(bm, faces=bm.faces[:])
-            bm.to_mesh(obj.data)
-        elif op == "merge_by_distance":
-            dist = float(params.get("distance", 0.001))
-            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=dist)
-            bm.to_mesh(obj.data)
-        elif op in ("shade_smooth", "shade_flat"):
-            smooth_val = op == "shade_smooth"
-            for f in bm.faces:
-                f.smooth = smooth_val
-            bm.to_mesh(obj.data)
-        elif op == "origin_to_bottom":
-            bm.free()
+        if op == "origin_to_bottom":
             bbox = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
             min_z = min(v.z for v in bbox)
             cx = sum(v.x for v in bbox) / 8.0
             cy = sum(v.y for v in bbox) / 8.0
-            delta_local = obj.matrix_world.inverted() @ Vector((cx, cy, min_z))
-            obj.data.transform(obj.matrix_world.to_3x3().to_4x4().inverted() @ obj.matrix_world.to_3x3().to_4x4())
+            world_target = Vector((cx, cy, min_z))
+            delta_local = obj.matrix_world.inverted() @ world_target
             for v in obj.data.vertices:
                 v.co -= delta_local
-            obj.location = Vector((cx, cy, min_z))
+            obj.location = world_target
             obj.data.update()
             _refresh_live_viewports()
             return {"ok": True, "object": obj.name, "editOp": op, "triangles": _count_tris(obj)}
-        else:
-            bm.free()
-            return {"ok": False, "error": f"Unknown editOp: {op}"}
 
-        bm.free()
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(obj.data)
+            if op == "subdivide":
+                cuts = max(1, min(6, int(params.get("cuts", 1))))
+                smooth = float(params.get("smoothness", 0.0))
+                bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, smooth=smooth, use_grid_fill=True)
+            elif op == "bevel_edges":
+                offset = float(params.get("offset", 0.05))
+                segments = max(1, min(8, int(params.get("segments", 2))))
+                bmesh.ops.bevel(bm, geom=bm.edges[:], offset=offset, segments=segments, affect="EDGES", clamp_overlap=True)
+            elif op == "extrude_top":
+                dist = float(params.get("distance", 0.5))
+                top_faces = [f for f in bm.faces if f.normal.z > 0.6]
+                if top_faces:
+                    res = bmesh.ops.extrude_face_region(bm, geom=top_faces)
+                    verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+                    bmesh.ops.translate(bm, vec=Vector((0, 0, dist)), verts=verts)
+            elif op == "recalc_normals":
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            elif op == "triangulate":
+                bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            elif op == "merge_by_distance":
+                dist = float(params.get("distance", 0.001))
+                bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=dist)
+            elif op == "symmetrize":
+                direction = str(params.get("direction") or "NEGATIVE_X").upper()
+                bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction=direction, dist=float(params.get("distance", 0.001)))
+            elif op in ("shade_smooth", "shade_flat"):
+                smooth_val = op == "shade_smooth"
+                for f in bm.faces:
+                    f.smooth = smooth_val
+            else:
+                return {"ok": False, "error": f"Unknown editOp: {op}"}
+            bm.to_mesh(obj.data)
+        finally:
+            bm.free()
         obj.data.update()
         _refresh_live_viewports()
         return {"ok": True, "object": obj.name, "editOp": op, "vertices": len(obj.data.vertices), "triangles": _count_tris(obj)}
@@ -1600,45 +1653,49 @@ def _handle_command(req):
         delta_l = obj.matrix_world.to_3x3().inverted() @ _parse_vec3(params.get("delta"), (0, 0, strength))
 
         bm = bmesh.new()
-        bm.from_mesh(obj.data)
-        bm.verts.ensure_lookup_table()
-        bm.normal_update()
+        try:
+            bm.from_mesh(obj.data)
+            bm.verts.ensure_lookup_table()
+            bm.normal_update()
 
-        affected = 0
-        in_radius = []
-        for v in bm.verts:
-            d = (v.co - center_l).length
-            if d <= radius:
-                falloff = (1.0 - (d / radius) ** 2) ** 2
-                in_radius.append((v, falloff))
+            affected = 0
+            in_radius = []
+            for v in bm.verts:
+                d = (v.co - center_l).length
+                if d <= radius:
+                    falloff = (1.0 - (d / radius) ** 2) ** 2
+                    in_radius.append((v, falloff))
 
-        avg_co = sum((v.co for v, _ in in_radius), Vector((0, 0, 0))) / max(1, len(in_radius))
-        avg_n = sum((v.normal for v, _ in in_radius), Vector((0, 0, 1))).normalized()
+            avg_co = sum((v.co for v, _ in in_radius), Vector((0, 0, 0))) / max(1, len(in_radius))
+            avg_n_raw = sum((v.normal for v, _ in in_radius), Vector((0, 0, 0)))
+            avg_n = avg_n_raw.normalized() if avg_n_raw.length > 1e-6 else Vector((0, 0, 1))
 
-        for v, w in in_radius:
-            affected += 1
-            if brush == "draw":
-                v.co += avg_n * (strength * w)
-            elif brush == "inflate":
-                v.co += v.normal * (strength * w)
-            elif brush == "flatten":
-                proj = (v.co - avg_co).dot(avg_n)
-                v.co -= avg_n * (proj * min(1.0, abs(strength)) * w)
-            elif brush == "grab":
-                v.co += delta_l * w
-            elif brush == "pinch":
-                v.co += (center_l - v.co) * (min(0.95, strength) * w)
-            elif brush == "crease":
-                v.co += (center_l - v.co) * (0.35 * w) - avg_n * (strength * w)
-            elif brush == "smooth":
-                nbrs = [e.other_vert(v).co for e in v.link_edges]
-                if nbrs:
-                    mean_n = sum(nbrs, Vector((0, 0, 0))) / len(nbrs)
-                    v.co = v.co.lerp(mean_n, min(1.0, abs(strength)) * w)
+            for v, w in in_radius:
+                affected += 1
+                if brush == "draw":
+                    v.co += avg_n * (strength * w)
+                elif brush == "inflate":
+                    v.co += v.normal * (strength * w)
+                elif brush == "flatten":
+                    proj = (v.co - avg_co).dot(avg_n)
+                    v.co -= avg_n * (proj * min(1.0, abs(strength)) * w)
+                elif brush == "grab":
+                    v.co += delta_l * w
+                elif brush == "pinch":
+                    v.co += (center_l - v.co) * (min(0.95, strength) * w)
+                elif brush == "crease":
+                    v.co += (center_l - v.co) * (0.35 * w) - avg_n * (strength * w)
+                elif brush == "smooth":
+                    nbrs = [e.other_vert(v).co for e in v.link_edges]
+                    if nbrs:
+                        mean_n = sum(nbrs, Vector((0, 0, 0))) / len(nbrs)
+                        v.co = v.co.lerp(mean_n, min(1.0, abs(strength)) * w)
 
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm.to_mesh(obj.data)
-        bm.free()
+            if len(bm.faces) > 0:
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            bm.to_mesh(obj.data)
+        finally:
+            bm.free()
         obj.data.update()
         _refresh_live_viewports()
         return {"ok": True, "object": obj.name, "brush": brush, "affectedVertices": affected, "triangles": _count_tris(obj)}
