@@ -262,6 +262,18 @@ export async function pingPulseX(timeoutMs = 450) {
 }
 
 let _ensurePulsePromise = null;
+let _lastSpawnFailAt = 0;
+
+function buildServiceSpawnEnv() {
+  const env = { ...process.env };
+  const localApp = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+  const localDotnet = path.join(localApp, "Microsoft", "dotnet");
+  if (!env.DOTNET_ROOT && fs.existsSync(localDotnet)) {
+    env.DOTNET_ROOT = localDotnet;
+    env.PATH = `${localDotnet};${env.PATH || ""}`;
+  }
+  return env;
+}
 
 export async function ensurePulseXService() {
   const alive = await pingPulseX(400);
@@ -269,9 +281,15 @@ export async function ensurePulseXService() {
 
   if (_ensurePulsePromise) return _ensurePulsePromise;
 
+  const now = Date.now();
+  if (now - _lastSpawnFailAt < 3000) {
+    throw new Error("ShunX/Pulse X en cooldown tras fallo de inicio en 127.0.0.1:" + PULSE_X_PORT);
+  }
+
   _ensurePulsePromise = (async () => {
     const exePath = resolveServiceExe();
     if (!fs.existsSync(exePath)) {
+      _lastSpawnFailAt = Date.now();
       throw new Error(`SakiroShunX/ZulvakoPulseX no encontrado en ${SHUNX_EXE} ni en ${LEGACY_PULSE_X_EXE}`);
     }
 
@@ -279,14 +297,30 @@ export async function ensurePulseXService() {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
+      env: buildServiceSpawnEnv(),
+    });
+    let exitedEarly = false;
+    let exitCode = null;
+    child.once("exit", (code) => {
+      exitedEarly = true;
+      exitCode = code;
     });
     child.unref();
 
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => { const t = setTimeout(r, 80); t.unref?.(); });
+    for (let i = 0; i < 40; i++) {
+      if (exitedEarly) {
+        _lastSpawnFailAt = Date.now();
+        throw new Error(`ShunX/Pulse X salio prematuramente (code=${exitCode}) en 127.0.0.1:${PULSE_X_PORT}`);
+      }
+      await new Promise((r) => { const t = setTimeout(r, 75); t.unref?.(); });
       const st = await pingPulseX(400);
-      if (st) return st;
+      if (st) {
+        _lastSpawnFailAt = 0;
+        return st;
+      }
     }
+    try { child.kill(); } catch { /* ignore */ }
+    _lastSpawnFailAt = Date.now();
     throw new Error("Timeout iniciando ShunX/Pulse X en 127.0.0.1:" + PULSE_X_PORT);
   })().finally(() => {
     _ensurePulsePromise = null;
