@@ -399,7 +399,6 @@ internal static partial class BackgroundDispatcher
             return new { ok = false, error = "Falta array 'steps'." };
 
         string hudEnv = (Environment.GetEnvironmentVariable("ZULVAKO_PULSE_HUD") ?? "").Trim().ToLowerInvariant();
-        bool useHud = false;
         string taskLabel = (b["task_label"]?.GetValue<string>() ?? "").Trim();
         if (string.IsNullOrEmpty(taskLabel)) taskLabel = "Pulse X";
 

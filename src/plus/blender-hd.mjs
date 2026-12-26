@@ -362,6 +362,20 @@ for p in parts:
         created.append(obj)
     for item in created[start_count:]:
         item['zulvako_part_id'] = name
+        if item.type == 'MESH' and item.data is not None:
+            import bmesh as _bmesh_hd
+            _bm_clean = _bmesh_hd.new()
+            try:
+                _bm_clean.from_mesh(item.data)
+                _bmesh_hd.ops.dissolve_degenerate(_bm_clean, dist=1e-5, edges=list(_bm_clean.edges))
+                _zero_f = [f for f in _bm_clean.faces if f.calc_area() < 1e-12]
+                if _zero_f:
+                    _bmesh_hd.ops.delete(_bm_clean, geom=_zero_f, context='FACES_ONLY')
+                _bmesh_hd.ops.recalc_face_normals(_bm_clean, faces=list(_bm_clean.faces))
+                _bm_clean.to_mesh(item.data)
+                item.data.update()
+            finally:
+                _bm_clean.free()
 if PAYLOAD.get('ground', True):
     bmt.ground_objects_to_z(created, 0.0)
 bmt.organize_into_collection(str(PAYLOAD.get('collection_name') or 'ZulvakoHDAsset'), created)

@@ -53,13 +53,12 @@ async function req(port, token, route, body = null, headers = {}) {
   return { status: res.status, json };
 }
 
-test("Phase 3: SakiroShunX.exe isolated E2E (75 FPS, Origin 403, AGY zero-noise, burst suppression)", async () => {
+test("Phase 3: SakiroShunX.exe isolated headless E2E (401/403, /health, /windows, /hud/status)", async () => {
   assert.equal(fs.existsSync(SHUNX_EXE), true, `Missing ${SHUNX_EXE}`);
   const port = await getFreePort();
   const child = spawn(SHUNX_EXE, ["--port", String(port), "--parent-pid", String(process.pid)], {
     stdio: "ignore",
     windowsHide: true,
-    env: { ...process.env, ZULVAKO_AGY_WATCHER: "off", ZULVAKO_LIVE_WATCHER: "off", ZULVAKO_PULSE_HUD_SOUND: "off" },
   });
 
   let token = "";
@@ -73,59 +72,31 @@ test("Phase 3: SakiroShunX.exe isolated E2E (75 FPS, Origin 403, AGY zero-noise,
     const badOrigin = await req(port, token, "/health", {}, { Origin: "https://evil.example.com" });
     assert.equal(badOrigin.status, 403);
 
-    // 2. /health contract
+    // 2. /health headless v2.1.0 contract
     const health = await req(port, token, "/health");
     assert.equal(health.status, 200);
     assert.equal(health.json.ok, true);
     assert.equal(health.json.service, "SakiroShunX");
-    assert.equal(health.json.engine, "shunx-skydive-75hz");
-    assert.equal(health.json.hud_fps_target, 75);
-    assert.equal(health.json.hud_compact, true);
+    assert.equal(health.json.engine, "shunx-headless-actions");
+    assert.equal(health.json.hud_removed, true);
+    assert.equal(health.json.hud_enabled, false);
+    assert.equal(health.json.loaded_icons_count, 0);
 
-    // 3. AGY zero-noise invariant: no steps + 0 subagents => hidden
-    await req(port, token, "/hud/state", {
-      source_client: "agy",
-      state: "thinking",
-      label: "Viendo imagen...",
-      agents: 1,
-      steps: [],
-    });
-    const st1 = await req(port, token, "/hud/status");
-    assert.equal(st1.json.agy_visible, false);
+    // 3. /windows action works headless
+    const wins = await req(port, token, "/windows", {});
+    assert.equal(wins.status, 200);
+    assert.equal(wins.json.ok, true);
+    assert.equal(Array.isArray(wins.json.windows), true);
 
-    // 4. AGY real steps => visible with exact count
-    await req(port, token, "/hud/state", {
-      source_client: "agy",
-      state: "thinking",
-      label: "Checklist activo",
-      agents: 1,
-      steps: [
-        { title: "Auditar núcleo", status: "done" },
-        { title: "Compilar ShunX", status: "in_progress" },
-      ],
-    });
-    await new Promise((r) => { const t = setTimeout(r, 80); t.unref?.(); });
-    const st2 = await req(port, token, "/hud/status");
-    assert.equal(st2.json.agy_visible, true);
-    assert.equal(st2.json.agy_steps_count, 2);
-
-    // 5. Gemini App isolated lane + burst suppression
-    for (let i = 0; i < 6; i++) {
-      await req(port, token, "/hud/state", {
-        source_client: "gemini_app",
-        agent_id: "gemini_main",
-        role: "main",
-        state: "acting",
-        label: `Editando el código paso ${i + 1}`,
-      });
-    }
-    await new Promise((r) => { const t = setTimeout(r, 80); t.unref?.(); });
-    const st3 = await req(port, token, "/hud/status");
-    assert.equal(st3.json.gemini_active, true);
-    assert.equal(st3.json.burst_suppressed, true);
-    assert.equal(st3.json.agy_visible, true); // AGY stays isolated!
-    assert.equal(st3.json.canvas_w, 340);
-    assert.equal(st3.json.canvas_h, 220);
+    // 4. /hud/state & /hud/status are clean headless no-ops
+    const hs = await req(port, token, "/hud/state", { state: "thinking", label: "noop" });
+    assert.equal(hs.status, 200);
+    assert.equal(hs.json.hud_removed, true);
+    const st = await req(port, token, "/hud/status");
+    assert.equal(st.status, 200);
+    assert.equal(st.json.enabled, false);
+    assert.equal(st.json.visible, false);
+    assert.equal(st.json.headless, true);
   } finally {
     if (token) {
       await req(port, token, "/shutdown").catch(() => {});

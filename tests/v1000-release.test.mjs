@@ -33,7 +33,7 @@ test("v10.0.0 desktop.understand() supports since_last semantic diff and live Pu
     assert.equal(st.ok, true);
     if (st.data?.service?.ok) {
       assert.ok(typeof st.data.service.version === "string" && st.data.service.version.length > 0);
-      assert.ok(typeof st.data.service.hud_renderer === "string" && st.data.service.hud_renderer.length > 0);
+      assert.ok(typeof st.data.service.engine === "string" && st.data.service.engine.length > 0);
     }
 
     const u1 = await kernel.execute("execute", {

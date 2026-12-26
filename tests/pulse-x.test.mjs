@@ -11,8 +11,17 @@ import { RiskLevel } from "../host/src/contracts.mjs";
 
 function readToken() {
   const localApp = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
-  const p = path.join(localApp, "ZulvakoHost", "security", `pulsex_${PULSE_X_PORT}.token`);
-  return fs.existsSync(p) ? fs.readFileSync(p, "utf8").trim() : "";
+  const candidates = [
+    path.join(localApp, "SakiroHost", "security", `shunx_${PULSE_X_PORT}.token`),
+    path.join(localApp, "ZulvakoHost", "security", `pulsex_${PULSE_X_PORT}.token`),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      const val = fs.readFileSync(p, "utf8").trim();
+      if (val) return val;
+    }
+  }
+  return "";
 }
 
 test("Pulse X service, windows, capture, legacy aliases, Orbit & LinkedIn integration", async () => {

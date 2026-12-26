@@ -120,7 +120,7 @@ test("v9.9.3 Pulse X 5-way user config persistence (isolated temp config)", () =
   try {
     const defCfg = loadPulseConfig();
     assert.equal(defCfg.pulse_x_enabled, true);
-    assert.equal(defCfg.hud_enabled, true);
+    assert.equal(defCfg.hud_enabled, false);
 
     const saved = savePulseConfig({ hud_enabled: false, hud_sound_enabled: false, hud_animation_quality: "balanced" });
     assert.equal(saved.hud_enabled, false);
