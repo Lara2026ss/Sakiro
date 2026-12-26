@@ -36,12 +36,6 @@ internal static class Program
         listener.Start();
 
         EscKillSwitch.StartParentWatchdog(parentPid, cts.Token, () => Shutdown(cts, listener));
-        BackgroundDispatcher.GetHud().EnsureStarted(); // Registers global Ctrl+Alt+Shift+P hotkey at 0% idle CPU
-        LiveSessionWatcher.Start(cts.Token, live => BackgroundDispatcher.GetHud().SetLiveState(live));
-        AntigravityActivityWatcher.Start(
-            cts.Token,
-            () => BackgroundDispatcher.GetHud().IsRecording,
-            (state, icon, label, agents, realSteps) => BackgroundDispatcher.GetHud().SetHudState(state, label, isRemote: false, targetHwnd: IntPtr.Zero, ttlMs: 24000, iconKind: icon, agents: agents, source: "antigravity", externalSteps: realSteps, agentId: "antigravity"));
         var server = new LocalAuthServer(port);
 
         await server.RunAsync(async (path, body) =>
@@ -52,34 +46,35 @@ internal static class Program
                 {
                     ok = true,
                     service = "SakiroShunX",
-                    version = "2.0.0",
-                    engine = "shunx-skydive-75hz",
-                    hud_fps_target = 75,
-                    hud_compact = true,
+                    version = "2.1.0",
+                    engine = "shunx-headless-actions",
+                    hud_fps_target = 0,
+                    hud_compact = false,
                     headless_default = true,
-                    hud_supported = true,
+                    hud_supported = false,
+                    hud_removed = true,
                     auth_required = true,
                     parent_pid = parentPid,
                     esc_kill_switch = true,
                     capture_mode_default = "auto",
                     ocr_presets = new[] { "default", "pixel_hud", "minecraft_f3" },
-                    hud = BackgroundDispatcher.GetHud().GetStatusSnapshot(),
-                    hud_enabled = PulseConfigManager.Load().HudEnabled,
-                    loaded_icons_count = HudAssets.GetLoadedIconKeys().Length,
+                    hud = BackgroundDispatcher.GetHudStatus(),
+                    hud_enabled = false,
+                    loaded_icons_count = 0,
                     pulse_config = PulseConfigManager.ToJsonDto(PulseConfigManager.Load()),
-                    backends = new[] { "semantic_understand_uia_ocr", "uia_ttl_cache", "background_win32_postmessage", "auto_foreground_dxgi_fallback", "pixel_hud_ocr", "single_capture_grid_scan", "burst_pipeline_short_circuit", "skydive_gemini_bezier_hud_v10" }
+                    backends = new[] { "semantic_understand_uia_ocr", "uia_ttl_cache", "background_win32_postmessage", "auto_foreground_dxgi_fallback", "pixel_hud_ocr", "single_capture_grid_scan", "burst_pipeline_short_circuit" }
                 },
                 "/config" or "/hud/config" => body.Count == 0
                     ? new { ok = true, config = PulseConfigManager.ToJsonDto(PulseConfigManager.Load(forceDisk: true)) }
-                    : new { ok = true, config = BackgroundDispatcher.GetHud().ApplyConfig(PulseConfigManager.Update(body), showFeedback: body["show_feedback"]?.GetValue<bool>() ?? false) },
+                    : new { ok = true, config = PulseConfigManager.ToJsonDto(PulseConfigManager.Update(body)) },
                 "/hud/toggle" => new
                 {
                     ok = true,
-                    config = BackgroundDispatcher.GetHud().ApplyConfig(
-                        PulseConfigManager.Update(body.Count > 0 ? body : new JsonObject { ["toggle"] = true }),
-                        showFeedback: true)
+                    hud_enabled = false,
+                    hud_removed = true,
+                    config = PulseConfigManager.ToJsonDto(PulseConfigManager.Load())
                 },
-                "/windows" => new { ok = true, windows = UiaIndexerCache.ListWindows(body["title_filter"]?.GetValue<string>() ?? "", body["include_hud"]?.GetValue<bool>() ?? false) },
+                "/windows" => new { ok = true, windows = UiaIndexerCache.ListWindows(body["title_filter"]?.GetValue<string>() ?? "", false) },
                 "/launch" => await BackgroundDispatcher.LaunchAppAsync(body).ConfigureAwait(false),
                 "/attach" => BackgroundDispatcher.AttachWindow(body),
                 "/focus" => BackgroundDispatcher.FocusWindow(body),
@@ -149,10 +144,10 @@ internal static class Program
                 "/batch" or "/pipeline" => await BackgroundDispatcher.ExecutePipelineAsync(body).ConfigureAwait(false),
                 "/hud/state" => BackgroundDispatcher.SetHudState(body),
                 "/hud/status" => BackgroundDispatcher.GetHudStatus(),
-                "/record/start" => ActionRecorder.Start(body, BackgroundDispatcher.GetHud()),
-                "/record/stop" => ActionRecorder.Stop(BackgroundDispatcher.GetHud()),
+                "/record/start" => ActionRecorder.Start(body),
+                "/record/stop" => ActionRecorder.Stop(),
                 "/record/status" => ActionRecorder.Status(),
-                "/tray/remote" => TrayKillSwitch.Configure(body),
+                "/tray/remote" => new { ok = true, tray_removed = true, headless = true },
                 "/shutdown" => Shutdown(cts, listener),
                 _ => new { ok = false, error = $"Endpoint desconocido: {path}" }
             };
@@ -167,9 +162,6 @@ internal static class Program
             try { HoldManager.CancelHold(); } catch { }
             try { LiveFrameHub.DisposeGlobal(); } catch { }
             try { ActionRecorder.DisposeGlobal(); } catch { }
-            try { BackgroundDispatcher.DisposeHud(); } catch { }
-            try { HudAudioMixer.Shutdown(); } catch { }
-            try { TrayKillSwitch.DisposeGlobal(); } catch { }
             try { cts.Cancel(); } catch { }
             try { listener.Stop(); } catch { }
         });

@@ -19,81 +19,23 @@ namespace SakiroShunX.Input;
 internal static partial class BackgroundDispatcher
 {
     private static readonly object InputLock = new();
-    private static readonly SkydiveHudWindow Hud = new();
 
     private static bool HasWindowSelector(JsonObject b) =>
         b["hwnd"] != null || b["window_title"] != null || b["window"] != null;
 
     private static bool IsModifierVk(ushort vk) => vk == 0x10 || vk == 0x11 || vk == 0x12 || vk == 0x5B;
 
-    public static SkydiveHudWindow GetHud() => Hud;
-    public static void DisposeHud() => Hud.Dispose();
-    public static object GetHudStatus() => Hud.GetStatusSnapshot();
-
-    public static object SetHudState(JsonObject b)
+    public static object GetHudStatus() => new
     {
-        string state = b["state"]?.GetValue<string>() ?? "idle";
-        string label = b["label"]?.GetValue<string>() ?? "Sakiro";
-        string icon = b["icon"]?.GetValue<string>() ?? "";
-        string source = b["source_client"]?.GetValue<string>() ?? b["source"]?.GetValue<string>() ?? "";
-        string agentId = b["agent_id"]?.GetValue<string>() ?? "";
-        string role = b["role"]?.GetValue<string>() ?? "";
-        string parentSessionId = b["parent_session_id"]?.GetValue<string>() ?? "";
-        bool burstHint = b["burst_hint"]?.GetValue<bool>() ?? false;
-        string srcLow = source.Trim().ToLowerInvariant();
-        bool isRemote = (b["is_remote"]?.GetValue<bool>() ?? false)
-            || srcLow is "remote" or "gemini_app" or "gemini";
-        long hwndVal = b["hwnd"]?.GetValue<long>() ?? 0;
-        int ttlMs = b["ttl_ms"]?.GetValue<int>() ?? 15000;
-        int agents = b["agents"]?.GetValue<int>() ?? 1;
-        bool? pillHidden = b["pill_hidden"] != null ? b["pill_hidden"].GetValue<bool>() : null;
-        bool? stayStandby = b["stay_standby"] != null ? b["stay_standby"].GetValue<bool>() : null;
-        int? standbyMs = b["standby_ms"] != null ? b["standby_ms"].GetValue<int>() : null;
+        ok = true,
+        enabled = false,
+        visible = false,
+        hud_removed = true,
+        headless = true,
+        loaded_icons_count = 0
+    };
 
-        if (b["sound_muted"] != null)
-            SakiroShunX.Overlay.HudAudioMixer.SetMuted(b["sound_muted"].GetValue<bool>());
-        if (b["sound_volume"] != null)
-            SakiroShunX.Overlay.HudAudioMixer.SetMasterVolume((float)b["sound_volume"].GetValue<double>());
-
-        List<HudStepEntry> externalSteps = null;
-        if (b["steps"] is JsonArray stepsArr)
-        {
-            externalSteps = new List<HudStepEntry>(Math.Min(6, stepsArr.Count));
-            foreach (var node in stepsArr)
-            {
-                if (node is JsonObject so)
-                {
-                    string sl = so["label"]?.GetValue<string>() ?? so["title"]?.GetValue<string>() ?? "";
-                    if (string.IsNullOrWhiteSpace(sl)) continue;
-                    externalSteps.Add(new HudStepEntry
-                    {
-                        Label = sl.Length > 80 ? sl[..77] + "..." : sl,
-                        State = so["state"]?.GetValue<string>() ?? so["status"]?.GetValue<string>() ?? "active",
-                        ElapsedMs = so["elapsed_ms"]?.GetValue<long>() ?? 0
-                    });
-                    if (externalSteps.Count >= 6) break;
-                }
-            }
-        }
-        else if (b["thoughts"] is JsonArray thoughtsArr)
-        {
-            externalSteps = new List<HudStepEntry>(Math.Min(6, thoughtsArr.Count));
-            foreach (var node in thoughtsArr)
-            {
-                string tl = node?.GetValue<string>() ?? "";
-                if (string.IsNullOrWhiteSpace(tl)) continue;
-                externalSteps.Add(new HudStepEntry
-                {
-                    Label = tl.Length > 80 ? tl[..77] + "..." : tl,
-                    State = "done",
-                    ElapsedMs = 0
-                });
-                if (externalSteps.Count >= 6) break;
-            }
-        }
-
-        return Hud.SetHudState(state, label, isRemote, new IntPtr(hwndVal), ttlMs, iconKind: icon, agents: agents, pillHidden: pillHidden, stayStandby: stayStandby, standbyMs: standbyMs, source: source, externalSteps: externalSteps, agentId: agentId, role: role, parentSessionId: parentSessionId, burstHint: burstHint);
-    }
+    public static object SetHudState(JsonObject b) => GetHudStatus();
 
     private static readonly Dictionary<string, ushort> VkMap = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -90,8 +90,8 @@ export function getPulseConfigPath() {
 export function loadPulseConfig() {
   const defaults = {
     pulse_x_enabled: true,
-    hud_enabled: true,
-    hud_sound_enabled: true,
+    hud_enabled: false,
+    hud_sound_enabled: false,
     hud_animation_quality: "ultra",
     hud_hotkey: "Ctrl+Alt+Shift+P",
     updated_at: null,
@@ -329,75 +329,9 @@ export async function ensurePulseXService() {
   return _ensurePulsePromise;
 }
 
-export async function notifyHudStateBestEffort(state, label, opts = {}) {
-  const o = opts && typeof opts === "object" ? opts : {};
-  const isRemote = Boolean(o.isRemote ?? o.is_remote ?? false);
-  const source = o.source ?? "";
-  const sourceClient = o.sourceClient ?? o.source_client ?? "";
-  const agentId = o.agentId ?? o.agent_id ?? "";
-  const role = o.role ?? "";
-  const parentSessionId = o.parentSessionId ?? o.parent_session_id ?? "";
-  const burstHint = o.burstHint ?? o.burst_hint ?? null;
-  const hwnd = o.hwnd ?? 0;
-  const ttlMs = o.ttlMs ?? o.ttl_ms ?? 15000;
-  const icon = o.icon ?? "";
-  const agents = o.agents ?? 1;
-  const pillHidden = o.pillHidden ?? o.pill_hidden ?? null;
-  const stayStandby = o.stayStandby ?? o.stay_standby ?? null;
-  const standbyMs = o.standbyMs ?? o.standby_ms ?? null;
-  const ensureRunning = Boolean(o.ensureRunning ?? o.ensure_running ?? false);
-  const steps = o.steps ?? null;
-  const thoughts = o.thoughts ?? null;
-  const hudEnv = String(process.env.SAKIRO_SHUNX_HUD || process.env.ZULVAKO_PULSE_HUD || "auto").trim().toLowerCase();
-  if (hudEnv === "off" || hudEnv === "0" || hudEnv === "false") return;
-  const cfg = loadPulseConfig();
-  if (!cfg.pulse_x_enabled || !cfg.hud_enabled) return;
-  try {
-    let alive = await pingPulseX(120);
-    if (!alive && (hudEnv === "always" || ensureRunning || cfg.hud_enabled)) {
-      alive = await ensurePulseXService().catch(() => null);
-    }
-    if (!alive) return;
-    const token = readPulseToken();
-    if (!token) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 600);
-    timer.unref?.();
-    const effSource = source || (isRemote ? "gemini_app" : "antigravity");
-    const effSourceClient = sourceClient || effSource;
-    try {
-      await fetch(`${PULSE_X_URL}/hud/state`, {
-        method: "POST",
-        headers: buildAuthHeaders(token, { "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          state,
-          label,
-          is_remote: Boolean(isRemote),
-          source: effSource,
-          source_client: effSourceClient,
-          ...(agentId ? { agent_id: String(agentId) } : {}),
-          ...(role ? { role: String(role) } : {}),
-          ...(parentSessionId ? { parent_session_id: String(parentSessionId) } : {}),
-          ...(burstHint != null ? { burst_hint: burstHint } : {}),
-          hwnd: Number(hwnd) || 0,
-          ttl_ms: ttlMs,
-          icon: String(icon || ""),
-          sound_muted: !cfg.hud_sound_enabled,
-          ...(agents > 1 ? { agents } : {}),
-          ...(typeof pillHidden === "boolean" ? { pill_hidden: pillHidden } : {}),
-          ...(typeof stayStandby === "boolean" ? { stay_standby: stayStandby } : {}),
-          ...(typeof standbyMs === "number" ? { standby_ms: standbyMs } : {}),
-          ...(Array.isArray(steps) ? { steps } : {}),
-          ...(Array.isArray(thoughts) ? { thoughts } : {}),
-        }),
-        signal: ctrl.signal,
-      }).catch(() => {});
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    // Best-effort HUD notification must never impact tool execution
-  }
+export async function notifyHudStateBestEffort(_state, _label, _opts = {}) {
+  // HUD & icons removed from ShunX/Pulse X: headless action engine only.
+  return;
 }
 
 export async function callPulseXService(endpoint, payload = {}, timeoutMs = 20_000, signal = null) {

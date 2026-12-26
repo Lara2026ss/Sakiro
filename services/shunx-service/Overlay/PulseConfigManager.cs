@@ -8,8 +8,8 @@ namespace SakiroShunX.Overlay;
 internal class PulseConfig
 {
     public bool PulseXEnabled { get; set; } = true;
-    public bool HudEnabled { get; set; } = true;
-    public bool HudSoundEnabled { get; set; } = true;
+    public bool HudEnabled { get; set; } = false;
+    public bool HudSoundEnabled { get; set; } = false;
     public string HudAnimationQuality { get; set; } = "ultra";
     public string HudHotkey { get; set; } = "Ctrl+Alt+Shift+P";
     public string UpdatedAt { get; set; } = DateTime.UtcNow.ToString("O");
@@ -85,10 +85,9 @@ internal static class PulseConfigManager
                     if (JsonNode.Parse(raw) is JsonObject obj)
                     {
                         if (obj["pulse_x_enabled"] != null) snap.PulseXEnabled = obj["pulse_x_enabled"].GetValue<bool>();
-                        // Clean migration: never inherit stale hud_enabled:false from legacy ZulvakoHost\pulse-config.json
-                        if (hasPrimary && obj["hud_enabled"] != null)
-                            snap.HudEnabled = obj["hud_enabled"].GetValue<bool>();
-                        if (obj["hud_sound_enabled"] != null) snap.HudSoundEnabled = obj["hud_sound_enabled"].GetValue<bool>();
+                        // Headless-only build: HUD & icons removed permanently.
+                        snap.HudEnabled = false;
+                        snap.HudSoundEnabled = false;
                         string q = (obj["hud_animation_quality"]?.GetValue<string>() ?? "ultra").Trim().ToLowerInvariant();
                         snap.HudAnimationQuality = q == "balanced" ? "balanced" : "ultra";
                         string hk = (obj["hud_hotkey"]?.GetValue<string>() ?? "").Trim();

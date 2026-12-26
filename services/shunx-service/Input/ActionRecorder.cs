@@ -57,13 +57,12 @@ internal static class ActionRecorder
     private static IntPtr _msHook = IntPtr.Zero;
     private static Win32.HookProc _kbProc;
     private static Win32.HookProc _msProc;
-    private static SkydiveHudWindow _activeHud;
 
     private static IntPtr _cachedPwdHwnd = IntPtr.Zero;
     private static long _cachedPwdAtMs = -1000;
     private static bool _cachedIsPassword;
 
-    public static object Start(JsonObject b, SkydiveHudWindow hud)
+    public static object Start(JsonObject b)
     {
         lock (Sync)
         {
@@ -78,7 +77,6 @@ internal static class ActionRecorder
             _includeHotkeys = b["include_hotkeys"]?.GetValue<bool>() ?? true;
             _redactPasswords = b["redact_passwords"]?.GetValue<bool>() ?? true;
             int maxSec = Math.Clamp(b["max_duration_sec"]?.GetValue<int>() ?? 120, 5, 600);
-            _activeHud = hud;
             _sw = Stopwatch.StartNew();
             _workerCts = new CancellationTokenSource();
 
@@ -95,13 +93,12 @@ internal static class ActionRecorder
                 try
                 {
                     await Task.Delay(maxSec * 1000, ct).ConfigureAwait(false);
-                    if (_recording) Stop(hud);
+                    if (_recording) Stop();
                 }
                 catch { }
             }, ct);
         }
 
-        hud?.SetRecordingState(true, "Grabando acciones...");
         return new { ok = true, recording = true, redact_passwords = _redactPasswords, include_hotkeys = _includeHotkeys };
     }
 
@@ -121,14 +118,14 @@ internal static class ActionRecorder
         }
     }
 
-    public static object Stop(SkydiveHudWindow hud = null) => StopInternal(abortedByEsc: false, hud ?? _activeHud);
+    public static object Stop() => StopInternal(abortedByEsc: false);
 
     public static void DisposeGlobal()
     {
-        if (_recording) StopInternal(abortedByEsc: true, _activeHud);
+        if (_recording) StopInternal(abortedByEsc: true);
     }
 
-    private static object StopInternal(bool abortedByEsc, SkydiveHudWindow hud)
+    private static object StopInternal(bool abortedByEsc)
     {
         Thread hookThread;
         CancellationTokenSource cts;
@@ -157,9 +154,6 @@ internal static class ActionRecorder
         try { cts?.Cancel(); cts?.Dispose(); } catch { }
 
         DrainQueueSync();
-
-        if (abortedByEsc) hud?.Clear();
-        else if (wasRecording) hud?.SetRecordingState(false);
 
         var compiled = CompileSteps();
         string codeSnippet = $"await pulse({{ task_label: 'Recorded flow', steps: {JsonSerializer.Serialize(compiled)} }});";
@@ -203,7 +197,7 @@ internal static class ActionRecorder
             var kb = Marshal.PtrToStructure<Win32.KBDLLHOOKSTRUCT>(lParam);
             if (kb.vkCode == 0x1B) // ESC stops recording immediately
             {
-                _ = Task.Run(() => StopInternal(abortedByEsc: true, _activeHud));
+                _ = Task.Run(() => StopInternal(abortedByEsc: true));
                 return Win32.CallNextHookEx(_kbHook, nCode, wParam, lParam);
             }
             Queue.Enqueue(new RawEvent

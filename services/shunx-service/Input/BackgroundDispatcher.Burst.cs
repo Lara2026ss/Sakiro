@@ -399,8 +399,7 @@ internal static partial class BackgroundDispatcher
             return new { ok = false, error = "Falta array 'steps'." };
 
         string hudEnv = (Environment.GetEnvironmentVariable("ZULVAKO_PULSE_HUD") ?? "").Trim().ToLowerInvariant();
-        bool useHud = b["hud"] != null ? b["hud"].GetValue<bool>() : (hudEnv != "off");
-        int? hudHoldMs = b["hud_hold_ms"]?.GetValue<int>();
+        bool useHud = false;
         string taskLabel = (b["task_label"]?.GetValue<string>() ?? "").Trim();
         if (string.IsNullOrEmpty(taskLabel)) taskLabel = "Pulse X";
 
@@ -411,14 +410,11 @@ internal static partial class BackgroundDispatcher
         var perStepMs = new List<long>();
         var results = new List<object>();
         var reads = new Dictionary<string, string>();
-        var hudSteps = new List<HudStepEntry>();
         object failedStep = null;
         bool abortedByEsc = false;
 
         bool isRemote = (b["is_remote"]?.GetValue<bool>() ?? false)
             || string.Equals(b["source"]?.GetValue<string>(), "remote", StringComparison.OrdinalIgnoreCase);
-
-        if (useHud) Hud.BeginTask(taskLabel, isRemote);
 
         try
         {
@@ -437,13 +433,6 @@ internal static partial class BackgroundDispatcher
 
                 string op = (s["op"]?.GetValue<string>() ?? s["verb"]?.GetValue<string>() ?? s["action"]?.GetValue<string>() ?? s["act"]?.GetValue<string>() ?? "").ToLowerInvariant();
                 string stepLabel = HumanStepLabel(op, s);
-                HudStepEntry activeHudEntry = null;
-                if (useHud)
-                {
-                    activeHudEntry = new HudStepEntry { Label = stepLabel, State = "active", ElapsedMs = 0 };
-                    hudSteps.Add(activeHudEntry);
-                    Hud.UpdateSteps(hudSteps);
-                }
 
                 object r;
                 Rectangle? stepBox = null;
@@ -623,12 +612,6 @@ internal static partial class BackgroundDispatcher
                 results.Add(new { step = i + 1, op, label = stepLabel, elapsed_ms = stepSw.ElapsedMilliseconds, bbox = bboxObj, result = r });
 
                 bool stepOk = IsResultOk(r);
-                if (useHud && activeHudEntry != null)
-                {
-                    activeHudEntry.State = stepOk ? "done" : "error";
-                    activeHudEntry.ElapsedMs = stepSw.ElapsedMilliseconds;
-                    Hud.UpdateSteps(hudSteps);
-                }
 
                 if (!stepOk)
                 {
@@ -648,7 +631,6 @@ internal static partial class BackgroundDispatcher
         }
         finally
         {
-            if (useHud) Hud.FinishTask(failedStep == null && !abortedByEsc, abortedByEsc, hudHoldMs);
         }
 
         object snapDiff = null;
@@ -690,8 +672,8 @@ internal static partial class BackgroundDispatcher
             steps_executed = results.Count,
             failed_step = failedStep,
             live_summary = liveSummary,
-            hud_active = useHud,
-            wda_exclude_from_capture = useHud ? Hud.DisplayAffinityApplied : (bool?)null,
+            hud_active = false,
+            wda_exclude_from_capture = (bool?)null,
             window_rect = winRectObj,
             latencies_ms = new { total = totalSw.ElapsedMilliseconds, per_step = perStepMs },
             snapshot_diff = snapDiff,
