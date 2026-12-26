@@ -18,6 +18,7 @@ import { CLOUDFLARE_TOOL_NAMES, COMPACT_TOOL_NAMES } from "./domain-specs.mjs";
 import { RECIPES } from "./recipes.mjs";
 import { detectPwsh } from "../../host/src/domains/shell-session.mjs";
 import { getDiagnostics, getTraceById } from "./diagnostics.mjs";
+import { searchCatalogDts } from "./dts/search-and-validate.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -106,16 +107,30 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
   }
 
   if (act === "search") {
-    const q = String(params.query || params.q || "").toLowerCase();
-    const matches = [];
-    for (const s of allSpecs) {
-      for (const a of plusKernel._collectActionsForSpec(s)) {
-        if (!q || a.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) {
-          matches.push({ domain: s.name, action: a });
-        }
-      }
-    }
-    return { ok: true, success: true, domain: "Guide", action: act, data: { query: q, count: matches.length, matches: matches.slice(0, 60) }, error: null };
+    const q = String(params.query || params.q || "").trim();
+    const limit = Math.min(60, Math.max(1, Number(params.max_results || params.limit || 20)));
+    const catalog = searchCatalogDts(plusKernel, q, { maxResults: limit, includeDts: params.include_dts !== false });
+    const matches = (catalog?.matches || []).map((m) => ({
+      domain: m.domain,
+      action: m.action,
+      kind: m.kind,
+      score: m.score,
+      description: m.description,
+      example: m.example,
+    }));
+    return {
+      ok: true,
+      success: true,
+      domain: "Guide",
+      action: act,
+      data: {
+        query: q,
+        count: matches.length,
+        matches,
+        dts: catalog?.dts || "",
+      },
+      error: null,
+    };
   }
 
   if (act === "recipes") {

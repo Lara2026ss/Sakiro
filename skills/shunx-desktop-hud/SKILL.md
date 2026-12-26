@@ -51,3 +51,6 @@ Al completar tareas relevantes en este dominio, actualiza este skill en estilo *
   - `Program.cs`, `BackgroundDispatcher.cs`, `BackgroundDispatcher.Burst.cs` y `ActionRecorder.cs` conservan el 100% de acciones y percepcion (`/windows`, `/understand`, `/ocr`, `/capture`, `/click`, `/type`, `/batch`, `/record/*`, etc.), respondiendo no-op headless en `/hud/status` y `/hud/state`.
   - `src/plus/pulse-x/service-client.mjs`: `notifyHudStateBestEffort()` es ahora un no-op instantaneo de costo cero.
   - Verificacion real: `SakiroShunX.dll` paso de `8.8 MB -> 523 KB`, arranque en frio de `674 ms -> 286 ms`, `/health` (`version: "2.1.0"`, `hud_removed: true`, `loaded_icons_count: 0`), `/windows` (`ok: true`), `DOTNET_ROOT` no requerido (`--self-contained true`).
+- **2026-12-26 (`Guide.search` Fix & Chess/Game Latency Rule):**
+  - `src/plus/guide-handler.mjs`: `Guide(search)` ahora reutiliza `searchCatalogDts` (indice tokenizado + sinonimos ES/EN + runtime helpers) en lugar de substring literal; consultas multi-palabra como `"mouse click drag screenshot desktop"` devuelven `desktop.*` en 1 llamada.
+  - Para juegos por turnos/tablero (p. ej. Chess.com bots): usar `desktop.captureDiff` / `desktop.live.waitForChange` y tablero/estado en `state` en lugar de `sleep(4500..6000)` fijos y doble turno `captureScreen + read_file`.
