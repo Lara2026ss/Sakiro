@@ -72,6 +72,48 @@ export const VM_PREFIX_PART1 = `(function(__bridgeCall, __hostLog) {
       inspectImage: (p, opts = {}) => invoke("desktop", "viewImage", "", typeof p === "string" ? { path: p, ...(opts || {}) } : (p || {})),
       ocr: (opts = {}) => invoke("desktop", "ocr", "", typeof opts === "string" ? { window_title: opts } : (opts || {})),
       understand: (opts = {}) => invoke("desktop", "understand", "", typeof opts === "string" ? { window_title: opts } : (opts || {})),
+      fastDiff: (opts = {}) => invoke("desktop", "understand", "", { since_last: true, diff_only: true, ...(typeof opts === "string" ? { window_title: opts } : (opts || {})) }),
+      actAndWait: async (action = {}, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const winFilter = o.hwnd ? { hwnd: o.hwnd } : (o.window_title ? { window_title: o.window_title } : {});
+        const base = await invokeInternal("desktop", "captureDiff", "", { save_baseline: true, ...winFilter }).catch(() => null);
+        const baseId = base?.baseline_id || base?.data?.baseline_id;
+        const basePath = base?.baseline_path || base?.data?.baseline_path || "";
+        const actRes = typeof action === "function"
+          ? await action()
+          : await invoke("shortcut", "pulse", "", { steps: Array.isArray(action) ? action : [action], ...winFilter });
+        const timeoutMs = Math.max(150, Math.min(10_000, Number(o.timeout_ms || 1500)));
+        const pollMs = Math.max(40, Math.min(400, Number(o.poll_ms || 90)));
+        const deadline = Date.now() + timeoutMs;
+        let diffRes = null;
+        while (Date.now() < deadline) {
+          await sleep(pollMs);
+          if (!baseId && !basePath) break;
+          diffRes = await invokeInternal("desktop", "captureDiff", "", {
+            baseline_id: baseId,
+            baseline_path: basePath,
+            auto_resize: true,
+            threshold: Number(o.threshold || 18),
+            ...winFilter,
+          }).catch(() => null);
+          if (diffRes?.changed || diffRes?.data?.changed) break;
+        }
+        const d = diffRes?.data || diffRes || {};
+        return {
+          ok: Boolean(actRes?.ok !== false),
+          action: actRes,
+          changed: Boolean(d.changed),
+          changed_ratio: d.changed_ratio ?? 0,
+          changed_boxes_count: Array.isArray(d.changed_boxes) ? d.changed_boxes.length : 0,
+        };
+      },
+      clickAndVerify: async (targetOrXY, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const step = typeof targetOrXY === "string"
+          ? (targetOrXY.startsWith("@") ? { op: "click", ref: targetOrXY } : { op: "click_text", text: targetOrXY })
+          : { op: "click", ...(targetOrXY || {}) };
+        return desktop.actAndWait(step, o);
+      },
       hud: (opts = {}) => invoke("desktop", "hud", "", typeof opts === "boolean" ? { enabled: opts } : typeof opts === "string" ? { mode: opts } : (opts || {})),
       scanRegions: (opts = {}) => invoke("desktop", "scanRegions", "", typeof opts === "string" ? { preset: opts } : (opts || {})),
       sceneMap: (opts = {}) => invoke("desktop", "sceneMap", "", typeof opts === "string" ? { window_title: opts } : (opts || {})),

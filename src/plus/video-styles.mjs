@@ -170,6 +170,62 @@ export const VIDEO_STYLES = {
     texture: "radial_spotlight",
     audio: { musicMood: "apple_minimal", targetLufs: -14, musicVolume: 0.22, autoFoley: true },
   },
+
+  "netflix-trailer": {
+    id: "netflix-trailer",
+    label: "Netflix Trailer (Cyan/Orange Split + Anamorphic)",
+    resolution: { width: 1920, height: 1080, fps: 60 },
+    palette: {
+      bg: "#05070B",
+      bgSecondary: "#0B1622",
+      surface: "rgba(10, 22, 34, 0.78)",
+      surfaceDark: "#05070B",
+      surfaceText: "#F8FAFC",
+      text: "#F8FAFC",
+      muted: "#7DD3FC",
+      accent: "#FF5A1F",
+      accentContrast: "#05070B",
+      border: "rgba(56, 189, 248, 0.28)",
+      gridColor: "rgba(56, 189, 248, 0.06)",
+    },
+    typography: {
+      heading: "'Segoe UI', Inter, system-ui, sans-serif",
+      serifItalic: "Georgia, serif",
+      mono: "'Cascadia Code', Consolas, monospace",
+    },
+    spring: { damping: 16, stiffness: 210, mass: 0.75 },
+    pacing: { idealCutSec: 2.6, transition: "cut", overlapSec: 0.30 },
+    texture: "anamorphic_grain",
+    audio: { musicMood: "trailer_cinema", targetLufs: -14, musicVolume: 0.26, autoFoley: true },
+  },
+
+  "spatial-reel": {
+    id: "spatial-reel",
+    label: "Spatial Reel (3D Glass Orbit + Editorial HUD)",
+    resolution: { width: 1920, height: 1080, fps: 60 },
+    palette: {
+      bg: "#F3EFE8",
+      bgSecondary: "#E7DFD3",
+      surface: "rgba(255, 255, 255, 0.72)",
+      surfaceDark: "#16161A",
+      surfaceText: "#16161A",
+      text: "#16161A",
+      muted: "#52525B",
+      accent: "#E14D2A",
+      accentContrast: "#FAF7F2",
+      border: "rgba(22, 22, 26, 0.14)",
+      gridColor: "rgba(22, 22, 26, 0.05)",
+    },
+    typography: {
+      heading: "'Segoe UI', Inter, system-ui, sans-serif",
+      serifItalic: "Georgia, serif",
+      mono: "'Cascadia Code', Consolas, monospace",
+    },
+    spring: { damping: 18, stiffness: 185, mass: 0.72 },
+    pacing: { idealCutSec: 2.8, transition: "wipe", overlapSec: 0.35 },
+    texture: "editorial_grain",
+    audio: { musicMood: "short_punchy", targetLufs: -14, musicVolume: 0.20, autoFoley: true },
+  },
 };
 
 export function resolveVideoStyle(styleId = "editorial-explainer") {

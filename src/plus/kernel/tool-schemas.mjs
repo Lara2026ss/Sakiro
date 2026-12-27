@@ -30,11 +30,11 @@ export function buildToolsList(kernel, options = {}) {
       return [
         {
           name: "search",
-          description: "Busca en ~615 acciones de los 9 Mega-Dominios (desktop.understand UIA+OCR, Pulse X 3D, terminal caliente, edición de archivos, Office/PDF, Chrome CDP, Blender HD 5 etapas, Video Remotion/yt-dlp, Roblox Studio) y devuelve firmas .d.ts.",
+          description: "Busca acciones en los 9 dominios (desktop, terminal, files, docs, browser, blender, video, roblox) y devuelve firmas .d.ts.",
           inputSchema: {
             type: "object",
             properties: {
-              query: { type: "string", description: "Palabras clave ES/EN (ej. 'understand windows', 'blender hd', 'editar video')." },
+              query: { type: "string" },
               limit: { type: "number" },
               include_dts: { type: "boolean" },
               max_chars: { type: "number" },
@@ -43,12 +43,12 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "execute",
-          description: "Ejecuta JS async con los 9 Mega-Dominios: desktop.understand()/see()/hud()/pastePrompt(), pulse(steps), sh() (PowerShell caliente), files.*, docs.*, browser.* (CDP), blender.hdBuild()/fromImage(), video.direct()/download(), audio.*, roblox.*, sys.*, web.*, debug.*, batch(), parallel(), state.*, jobs.*.",
+          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): desktop.*, pulse(steps), sh(), files.*, docs.*, browser.*, blender.{py,run,verify}, video.*, audio.*, roblox.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],
             properties: {
-              code: { type: "string", description: "Bloque JS async a ejecutar." },
+              code: { type: "string" },
               session_id: { type: "string" },
               timeout_ms: { type: "number" },
               max_calls: { type: "number" },
@@ -77,7 +77,7 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "Code",
-          description: "Ejecución JS async en sandbox node:vm blindado (deliverInVm, AbortSignal, batch() paralelo) con atajos sh, pulse, desktop.*, video.*, blender.*, files.*, docs.*, browser.*, debug.*, state.*, jobs.*.",
+          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, pulse, desktop.*, video.*, audio.*, blender.*, files.*, docs.*, browser.*, roblox.*, state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],
@@ -87,6 +87,7 @@ export function buildToolsList(kernel, options = {}) {
               max_calls: { type: "number" },
               max_output_chars: { type: "number" },
               session_id: { type: "string" },
+              compact: { type: "boolean" },
             },
           },
         },

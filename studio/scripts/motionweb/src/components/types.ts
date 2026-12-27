@@ -55,6 +55,12 @@ export interface TimelineElement {
     | "diagram_flow"
     | "receipt_scroll"
     | "subtitle_burner"
+    | "z_layered_title"
+    | "glass_card_orbit"
+    | "pip_cutaway"
+    | "fluted_backdrop"
+    | "floating_pill"
+    | "viewfinder"
     | "svg"
     | "screencast";
   at_sec: number;

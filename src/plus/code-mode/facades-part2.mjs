@@ -336,6 +336,29 @@ export const VM_PREFIX_PART2 = `
     const blender = {
       status: (opts = {}) => invoke("shortcut", "blender.status", "", opts || {}),
       run: (codeOrOpts, opts = {}) => invoke("shortcut", "blender.run", "", typeof codeOrOpts === "string" ? { code: codeOrOpts, script: codeOrOpts, ...(opts || {}) } : { ...(codeOrOpts || {}), ...(opts || {}) }),
+      py: async (code, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const runRes = await invoke("shortcut", "blender.run", "", { code: String(code || ""), script: String(code || ""), ...o });
+        const modelPath = o.blend_path || o.model_path || runRes?.data?.blend_path || runRes?.blend_path;
+        if (!modelPath || runRes?.ok === false) return runRes;
+        const out = { ok: true, run: runRes };
+        if (o.audit) {
+          out.audit = await invokeInternal("shortcut", "blender.auditQuality", "", { model_path: modelPath });
+        }
+        if (o.preview) {
+          out.preview = await invokeInternal("shortcut", "blender.preview", "", { model_path: modelPath, ...(typeof o.preview === "object" ? o.preview : {}) });
+        }
+        return out;
+      },
+      verify: async (modelPath, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const p = typeof modelPath === "string" ? modelPath : (modelPath?.model_path || modelPath?.path || "");
+        const [audit, preview] = await Promise.all([
+          invoke("shortcut", "blender.auditQuality", "", { model_path: p, ...o }),
+          invokeInternal("shortcut", "blender.preview", "", { model_path: p, ...o }),
+        ]);
+        return { ok: Boolean(audit?.ok !== false && preview?.ok !== false), model_path: p, audit, preview };
+      },
       fromImage: (imagePath, opts = {}) => invoke("shortcut", "blender.fromImage", "", typeof imagePath === "string" ? { image_path: imagePath, ...(opts || {}) } : (imagePath || {})),
       inspect: (modelPath, opts = {}) => invoke("shortcut", "blender.inspect", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
       export: (modelPath, opts = {}) => invoke("shortcut", "blender.export", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),

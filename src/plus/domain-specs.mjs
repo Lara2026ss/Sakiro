@@ -13,12 +13,11 @@ export const PLUS_DOMAIN_SPECS = [
   {
     name: "Workspace",
     description:
-      "Percepción semántica de Windows y escritorio en 2º plano (ShunX .NET 10 / Pulse X compat: shunx.* / desktop.understand UIA+OCR, shunx_run, shunx_see, shunx_act, shunx_service, pulse_run, pulse_see, pulse_act, pulse_service, HUD 3D a 75fps con toggle libre y kill-switch Esc), edición quirúrgica de archivos (files.*), Office/PDF (docs.*) y automatización de ventanas.",
+      "Automatización rápida headless de Windows y escritorio (ShunX .NET 10: desktop.understand UIA+OCR, fastDiff, actAndWait, clickAndVerify, pulse bursts en 1 turno), edición quirúrgica de archivos (files.*) y Office/PDF (docs.*).",
     starCapabilities: [
-      "shunx.understand({ scope: 'foreground' }) / desktop.understand(...) — Mapa semántico UIA + OCR sin necesitar píxeles",
-      "pulse([{ op: 'attach', window_title: '...' }, { op: 'click_text', text: '...' }]) — Ráfagas UI en 1 turno (shunx_run / pulse_run)",
+      "desktop.understand({ scope: 'foreground' }) / desktop.fastDiff() — Mapa semántico UIA + OCR y diff incremental",
+      "desktop.actAndWait(action) / desktop.clickAndVerify(target) / pulse(steps) — Ráfagas UI + verificación en 1 turno",
       "files.{readLines,patch,multiPatch,outline,grep,tree} + docs.{wordRead,wordCreate,pdfRead,pdfCreate,excelRead,excelWrite}",
-      "shunx.hud({ enabled, sound, toggle }) / desktop.hud(...) — Control en vivo del HUD 3D de ShunX",
     ],
     executeOneLiner: 'await desktop.understand({ scope: "foreground", include_ocr: true })',
     hostDomains: ["Files", "Documents", "Orbit", "LinkedIn", "WindowControl", "Shortcuts"],
@@ -91,13 +90,13 @@ export const PLUS_DOMAIN_SPECS = [
   {
     name: "Blender",
     description:
-      "Estudio profesional Blender 5.x HD (Sakiro): pipeline obligatorio de 5 etapas con auto-refinamiento (plan -> blockout -> refine -> lookdev PBR -> auditQuality >= 85), motor componible BlenderEngine (34 ops incl. generate_lods, auto_split_roblox, validate_roblox_rig, export_for_roblox, calibrate_camera, audit_likeness, measured_edit, params, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check), bmesh hard-surface/orgánico, imagen a 3D, export GLB/FBX y contact sheet 2x2.",
+      "Motor Blender 5.x Python-first (bpy/bmesh): modelado HD/AAA desde código Python limpio (blender.py / blender.run / blender.headlessRun), verificación visual + auditoría en 1 paso (blender.verify), motor componible BlenderEngine (cámara calibrada, likeness, LODs, auto_split_roblox, export_for_roblox) y contact sheet 2x2.",
     starCapabilities: [
-      "blender.hdBuild(spec, { export_format: 'glb', preview: true }) — Modelo 3D HD multi-parte auditado",
-      "blender.fromImage(imagePath, { mode: 'relief'|'silhouette'|'reference' }) — Imagen a 3D offline",
-      "blender.{plan,blockout,refine,lookdev,auditQuality,inspect,preview,export,sceneDiff,inspectNodeGraph,worldHdriTune,diagnosticOrbitCapture,exportRoundtripCheck} — Control quirúrgico por etapa",
+      "blender.py(bpyCode, { blend_path, preview: true }) — Autoría Python bpy/bmesh + preview 2x2 en 1 turno",
+      "blender.verify(blendPath) — Auditoría topológica + renders multi-ángulo en 1 paso",
+      "blender.{headlessRun,exportForRoblox,generateLods,autoSplitRoblox,sceneDiff,worldHdriTune} — Pipeline producción y Roblox",
     ],
-    executeOneLiner: 'await blender.hdBuild({ preset: "architectural_lantern" }, { export_format: "glb", preview: true })',
+    executeOneLiner: 'await blender.status()',
     hostDomains: [],
     studioSubdomains: [
       "Blender",
@@ -120,11 +119,11 @@ export const PLUS_DOMAIN_SPECS = [
   {
     name: "Video",
     description:
-      "Estudio editorial de video y audio ($0): TimelineProject -> Remotion 4, TTS word-sync, Auto-Foley, mezcla BGM -14 LUFS, síntesis SFX/música y descargas/subtítulos multimedia con yt-dlp + FFmpeg.",
+      "Estudio editorial de video y audio ($0): TimelineProject -> Remotion 4 (7 estilos incl. netflix-trailer y spatial-reel, ZLayeredTitle, GlassCardOrbit, PipCutaway, FlutedGlassBackdrop, FilmAtmosphere), TTS word-sync, MusicStudio 12 moods + 18 SFX, sidechain -14 LUFS y descargas yt-dlp/FFmpeg.",
     starCapabilities: [
-      "video.direct(timeline) / video.run(code) — Producción editorial MP4 con Remotion 4",
-      "video.info(url) / video.subtitles(url) / video.download(url) — Ingesta multimedia yt-dlp",
-      "audio.{sfx,bgm,mix,voice} — Diseño sonoro, locución y masterización a -14 LUFS",
+      "video.direct(timeline) / video.run(code) — Producción cinematográfica MP4 1080p60 con Remotion 4",
+      "audio.{bgm,sfx,mix,voice} — 12 moods musicales, 18 categorías SFX, locución y master -14 LUFS",
+      "video.{info,subtitles,download,inspect} — Ingesta y análisis multimedia",
     ],
     executeOneLiner: 'await video.info("https://www.youtube.com/watch?v=dQw4w9WgXcQ")',
     hostDomains: ["Creative"],

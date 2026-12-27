@@ -54,8 +54,31 @@ export function suggestClosest(needle, candidates, maxResults = 3) {
     .map((x) => x.c);
 }
 
-export function shapeOutput(value, maxChars = 16000) {
-  const redacted = redactData(value === undefined ? null : value);
+export function compactValue(val, depth = 0) {
+  if (val === null || val === undefined || typeof val !== "object" || depth > 6) return val;
+  if (Array.isArray(val)) {
+    const cap = 40;
+    const mapped = val.slice(0, cap).map((item) => compactValue(item, depth + 1));
+    if (val.length > cap) mapped.push({ _omitted_items: val.length - cap });
+    return mapped;
+  }
+  const out = {};
+  const isEnvelope = typeof val.ok === "boolean" && ("data" in val || "error" in val);
+  for (const [k, v] of Object.entries(val)) {
+    if (v === undefined) continue;
+    if (isEnvelope && (k === "success" || k === "operation")) continue;
+    if (isEnvelope && k === "error" && v === null) continue;
+    if (isEnvelope && k === "data" && v === null && val.ok === false) continue;
+    if (k === "logs" && Array.isArray(v) && v.length === 0) continue;
+    if (k === "cache_hit" && v === false) continue;
+    out[k] = compactValue(v, depth + 1);
+  }
+  return out;
+}
+
+export function shapeOutput(value, maxChars = 12000, { compact = false } = {}) {
+  const prepared = compact ? compactValue(value === undefined ? null : value) : (value === undefined ? null : value);
+  const redacted = redactData(prepared);
   const raw = JSON.stringify(redacted);
   if (!raw || raw.length <= maxChars) {
     // Normalize VM-realm arrays/objects to plain host-realm prototypes safely

@@ -15,9 +15,7 @@ import { validateSafePath } from "../../../host/src/security/guards.mjs";
 import { redactData, redactString } from "../../../host/src/security/redactor.mjs";
 import { searchCatalogDts, describeTargetsDts, validateActionArgs } from "../dts-generator.mjs";
 import { saveSnippet, listSnippets, getSnippet, deleteSnippet } from "../snippet-store.mjs";
-import { ensurePulseXService, notifyHudStateBestEffort } from "../pulse-x-domain.mjs";
-import { detectHudForSubAction } from "../hud-icon-detector.mjs";
-import { sanitizeHudLabel } from "../activity-narrator.mjs";
+import { ensurePulseXService } from "../pulse-x-domain.mjs";
 import {
   readFileLines,
   patchFileText,
@@ -113,7 +111,7 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
   const timeoutMs = Math.min(Math.max(Number(params.timeout_ms || 30_000), 300), 120_000);
   const maxCalls = Math.min(Math.max(Number(params.max_calls || 80), 1), 500);
   const compactMode = Boolean(params.compact);
-  const maxOutputChars = Math.min(Math.max(Number(params.max_output_chars || (compactMode ? 6_000 : 16_000)), 500), 64_000);
+  const maxOutputChars = Math.min(Math.max(Number(params.max_output_chars || (compactMode ? 4_000 : 16_000)), 500), 64_000);
   const explicitSessionId = params.session_id ? String(params.session_id).trim() : null;
   const sessionId =
     explicitSessionId ||
@@ -244,20 +242,6 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
             error: preCheck.error,
           });
         }
-        const argStr = JSON.stringify(parsedArgs || {});
-        const subHud = detectHudForSubAction({ kind: "zulvako", domain: domainName, action: actionName, args: parsedArgs, isRemote: Boolean(execCtx?.isRemote) });
-        notifyHudStateBestEffort("thinking", sanitizeHudLabel(subHud.label), {
-          isRemote: Boolean(execCtx?.isRemote),
-          source: execCtx?.source || "",
-          source_client: execCtx?.sourceClient || (execCtx?.isRemote ? "gemini_app" : "agy"),
-          role: execCtx?.role || "main",
-          parent_session_id: execCtx?.parentSessionId || execCtx?.sessionId || "",
-          agentId: execCtx?.agentId || "",
-          icon: subHud.icon,
-          pillHidden: false,
-          stayStandby: Boolean(execCtx?.isRemote),
-          standbyMs: 40000,
-        }).catch(() => {});
         const res = await plusKernel.execute(domainName, { action: actionName, args: parsedArgs }, execCtx);
         const vmRes = collectImagesFromEnvelope(res);
         if (vmRes?.ok === false && vmRes?.error?.code === "NOT_FOUND") {
@@ -279,25 +263,9 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
 
       if (kind === "desktop") {
         const method = String(arg1 || "");
-        const dHud = detectHudForSubAction({ kind: "desktop", domain: "Workspace", action: method, args: parsedArgs, isRemote: Boolean(execCtx?.isRemote) });
-        // Transparent auto-start of Pulse X daemon before any desktop/pulse action (except stop / hud off)
         const skipAutoStart = method === "stop" || (method === "hud" && parsedArgs.enabled === false && !parsedArgs.toggle);
         if (!skipAutoStart) {
           await ensurePulseXService();
-          if (method !== "hud") {
-            notifyHudStateBestEffort("thinking", sanitizeHudLabel(dHud.label), {
-              isRemote: Boolean(execCtx?.isRemote),
-              source: execCtx?.source || "",
-              source_client: execCtx?.sourceClient || (execCtx?.isRemote ? "gemini_app" : "agy"),
-              role: execCtx?.role || "main",
-              parent_session_id: execCtx?.parentSessionId || execCtx?.sessionId || "",
-              agentId: execCtx?.agentId || "",
-              icon: dHud.icon,
-              pillHidden: false,
-              stayStandby: Boolean(execCtx?.isRemote),
-              standbyMs: 40000,
-            }).catch(() => {});
-          }
         }
         let res;
         if (method === "status") res = await plusKernel.execute("Workspace", { action: "pulse_service", args: { mode: "status", auto_start: true } }, execCtx);
@@ -428,19 +396,6 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
       if (kind === "browser") {
         const method = String(arg1 || "");
         const actionName = `cdp_${method}`;
-        const bHud = detectHudForSubAction({ kind: "browser", domain: "Web", action: method, args: parsedArgs, isRemote: Boolean(execCtx?.isRemote) });
-        notifyHudStateBestEffort("thinking", sanitizeHudLabel(bHud.label), {
-          isRemote: Boolean(execCtx?.isRemote),
-          source: execCtx?.source || "",
-          source_client: execCtx?.sourceClient || (execCtx?.isRemote ? "gemini_app" : "agy"),
-          role: execCtx?.role || "main",
-          parent_session_id: execCtx?.parentSessionId || execCtx?.sessionId || "",
-          agentId: execCtx?.agentId || "",
-          icon: bHud.icon,
-          pillHidden: false,
-          stayStandby: Boolean(execCtx?.isRemote),
-          standbyMs: 40000,
-        }).catch(() => {});
         const preCheck = validateActionArgs(plusKernel, "Web", actionName, parsedArgs);
         if (!preCheck.ok) {
           return JSON.stringify({ ok: false, success: false, domain: "Web", action: actionName, error: preCheck.error });
@@ -468,21 +423,6 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
 
       if (kind === "shortcut") {
         const name = String(arg1 || "");
-        const sHud = detectHudForSubAction({ kind: "shortcut", action: name, args: parsedArgs, isRemote: Boolean(execCtx?.isRemote) });
-        if (name !== "pulse") {
-          notifyHudStateBestEffort("thinking", sanitizeHudLabel(sHud.label), {
-            isRemote: Boolean(execCtx?.isRemote),
-            source: execCtx?.source || "",
-            source_client: execCtx?.sourceClient || (execCtx?.isRemote ? "gemini_app" : "agy"),
-            role: execCtx?.role || "main",
-            parent_session_id: execCtx?.parentSessionId || execCtx?.sessionId || "",
-            agentId: execCtx?.agentId || "",
-            icon: sHud.icon,
-            pillHidden: false,
-            stayStandby: Boolean(execCtx?.isRemote),
-            standbyMs: 40000,
-          }).catch(() => {});
-        }
         let res;
         if (name === "sh") {
           res = await plusKernel.execute("Terminal", { action: "run", ...parsedArgs }, execCtx);
@@ -731,7 +671,7 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
       if (ctx?.signal && onAbortSignal) ctx.signal.removeEventListener("abort", onAbortSignal);
     });
     const cleanRawResult = extractAndStripMcpImages(rawResult, { collect: true });
-    const shaped = shapeOutput(cleanRawResult, maxOutputChars);
+    const shaped = shapeOutput(cleanRawResult, maxOutputChars, { compact: compactMode });
 
     const data = compactMode
       ? { result: shaped.shaped, ...(logs.length ? { logs } : {}) }
@@ -741,6 +681,15 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
     }
 
     const durationMs = Date.now() - started;
+    if (compactMode) {
+      return {
+        ok: true,
+        success: true,
+        duration_ms: durationMs,
+        ...(shaped.truncated ? { truncated: true } : {}),
+        data,
+      };
+    }
     return {
       ok: true,
       success: true,

@@ -33,8 +33,10 @@ test("Video Engine: execBinary cwd/env, 5 editorial presets, TimelineProjectV7 m
     fs.rmSync(tmpCwd, { recursive: true, force: true });
   }
 
-  assert.equal(Object.keys(VIDEO_STYLES).length, 6);
+  assert.equal(Object.keys(VIDEO_STYLES).length, 8);
   assert.equal(resolveVideoStyle("kinetic-short").resolution.height, 1920);
+  assert.equal(resolveVideoStyle("netflix-trailer").audio.musicMood, "trailer_cinema");
+  assert.equal(resolveVideoStyle("spatial-reel").audio.musicMood, "short_punchy");
 
   // Flat scene normalization (`type: "chapter_card"`, `type: "odometer_counter"`)
   const flatCompiled = compileTimelineProject(

@@ -54,3 +54,6 @@ Al completar tareas relevantes en este dominio, actualiza este skill en estilo *
 - **2026-12-26 (`Guide.search` Fix & Chess/Game Latency Rule):**
   - `src/plus/guide-handler.mjs`: `Guide(search)` ahora reutiliza `searchCatalogDts` (indice tokenizado + sinonimos ES/EN + runtime helpers) en lugar de substring literal; consultas multi-palabra como `"mouse click drag screenshot desktop"` devuelven `desktop.*` en 1 llamada.
   - Para juegos por turnos/tablero (p. ej. Chess.com bots): usar `desktop.captureDiff` / `desktop.live.waitForChange` y tablero/estado en `state` en lugar de `sleep(4500..6000)` fijos y doble turno `captureScreen + read_file`.
+- **2026-12-26 (Composite Low-Latency Helpers + Dead HUD Hook Removal):**
+  - Added single-turn composite desktop helpers in Code Mode: `desktop.actAndWait(action, opts)`, `desktop.clickAndVerify(targetOrXY, opts)`, and `desktop.fastDiff(opts)` (shorthand for `understand({ since_last: true, diff_only: true })`).
+  - Removed dead `notifyHudStateBestEffort` calls from `src/plus/code-mode/vm-runner.mjs` and upgraded `compact: true` output shaping to strip redundant envelope boilerplate (`success`, `operation`, `error: null`, empty `logs`).

@@ -225,6 +225,55 @@ function normalizeFlatScene(sc) {
       sfx: foley,
       props: { wordTimings: sc.wordTimings, wordsPerChunk: sc.wordsPerChunk, bottomOffset: sc.bottomOffset },
     };
+  } else if (t === "z_layered_title") {
+    el = {
+      kind: "z_layered_title",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley || "braam_horn",
+      props: { title: sc.title, eyebrow: sc.eyebrow, hudTag: sc.hudTag, accentColor: sc.accentColor, cyanTint: sc.cyanTint },
+    };
+  } else if (t === "glass_card_orbit") {
+    el = {
+      kind: "glass_card_orbit",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley || "whoosh_light",
+      props: { title: sc.title, cards: sc.cards, accentColor: sc.accentColor, textColor: sc.textColor },
+    };
+  } else if (t === "pip_cutaway") {
+    el = {
+      kind: "pip_cutaway",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley || "ui_pop",
+      mediaSrc: sc.mediaSrc,
+      props: { title: sc.title, caption: sc.caption, accentColor: sc.accentColor },
+    };
+  } else if (t === "fluted_backdrop") {
+    el = {
+      kind: "fluted_backdrop",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley,
+      props: { primaryColor: sc.primaryColor, secondaryColor: sc.secondaryColor, baseColor: sc.baseColor, ribs: sc.ribs, speed: sc.speed },
+    };
+  } else if (t === "floating_pill") {
+    el = {
+      kind: "floating_pill",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley || "ui_pop",
+      props: { title: sc.title, caption: sc.caption, pillColor: sc.pillColor, textColor: sc.textColor },
+    };
+  } else if (t === "viewfinder") {
+    el = {
+      kind: "viewfinder",
+      at_sec: 0,
+      dur_sec: durSec,
+      sfx: foley || "camera_shutter",
+      props: { title: sc.title, color: sc.color },
+    };
   }
 
   if (!el) return sc;

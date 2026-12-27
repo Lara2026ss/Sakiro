@@ -12,6 +12,15 @@ import { CodeDiffBlock } from "./components/CodeDiffBlock";
 import { DiagramFlow } from "./components/DiagramFlow";
 import { ReceiptScroll } from "./components/ReceiptScroll";
 import { SubtitleBurner } from "./components/SubtitleBurner";
+import {
+  FilmAtmosphere,
+  FlutedGlassBackdrop,
+  FloatingObjectPill,
+  GlassCardOrbit,
+  PipCutaway,
+  ViewfinderBrackets,
+  ZLayeredTitle,
+} from "./components/CinematicEffects";
 import { EditorialExplainerProps, TimelineElement } from "./components/types";
 
 const ElementRenderer: React.FC<{
@@ -65,6 +74,70 @@ const ElementRenderer: React.FC<{
       break;
     case "subtitle_burner":
       node = <SubtitleBurner wordTimings={p.wordTimings} wordsPerChunk={p.wordsPerChunk} bottomOffset={p.bottomOffset} styleSpec={styleSpec} />;
+      break;
+    case "z_layered_title":
+      node = (
+        <ZLayeredTitle
+          title={p.title || "THE WORLD"}
+          eyebrow={p.eyebrow}
+          hudTag={p.hudTag}
+          accentColor={p.accentColor || styleSpec.palette.accent}
+          cyanTint={p.cyanTint}
+        />
+      );
+      break;
+    case "glass_card_orbit":
+      node = (
+        <GlassCardOrbit
+          title={p.title}
+          cards={p.cards}
+          accentColor={p.accentColor || styleSpec.palette.accent}
+          textColor={p.textColor || styleSpec.palette.text}
+        />
+      );
+      break;
+    case "pip_cutaway":
+      node = (
+        <PipCutaway
+          caption={p.caption}
+          accentColor={p.accentColor || styleSpec.palette.accent}
+          mainContent={
+            el.mediaSrc ? (
+              <Img src={el.mediaSrc.startsWith("http") ? el.mediaSrc : staticFile(el.mediaSrc)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              <div style={{ fontSize: 42, fontWeight: 700, color: styleSpec.palette.text }}>{p.title || "Cutaway"}</div>
+            )
+          }
+        />
+      );
+      break;
+    case "fluted_backdrop":
+      node = (
+        <FlutedGlassBackdrop
+          primaryColor={p.primaryColor || styleSpec.palette.accent}
+          secondaryColor={p.secondaryColor}
+          baseColor={p.baseColor || styleSpec.palette.bg}
+          ribs={p.ribs}
+          speed={p.speed}
+        />
+      );
+      break;
+    case "floating_pill":
+      node = (
+        <FloatingObjectPill
+          hero={<div style={{ fontSize: 64, fontWeight: 700, color: styleSpec.palette.text }}>{p.title || "✦"}</div>}
+          caption={p.caption || ""}
+          pillColor={p.pillColor}
+          textColor={p.textColor || styleSpec.palette.text}
+        />
+      );
+      break;
+    case "viewfinder":
+      node = (
+        <ViewfinderBrackets color={p.color || styleSpec.palette.text}>
+          <div style={{ fontSize: 52, fontWeight: 600, color: styleSpec.palette.text }}>{p.title || ""}</div>
+        </ViewfinderBrackets>
+      );
       break;
     case "svg":
       node = el.mediaSrc ? (
@@ -169,6 +242,12 @@ export const EditorialExplainer: React.FC<EditorialExplainerProps> = ({
           styleSpec={styleSpec}
         />
       )}
+
+      <FilmAtmosphere
+        grainOpacity={styleSpec.id === "documentary-clean" ? 0.03 : 0.045}
+        vignetteOpacity={styleSpec.id === "spatial-reel" ? 0.14 : 0.36}
+        anamorphicBars={styleSpec.id === "netflix-trailer"}
+      />
     </AbsoluteFill>
   );
 };

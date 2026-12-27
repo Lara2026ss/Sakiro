@@ -20,9 +20,11 @@ Use this skill for programmatic editorial videos via Sakiro `video.*` (Remotion 
 2. **Editorial video (`video.direct`):**
    - Pass 1 (preview): `preview: true` (720p24 + contact sheet) and visually inspect output before full render.
    - Pass 2 (final): `preview: false` for 1080p60 with `auto_foley: true` and `target_lufs: -14`.
-   - Supported styles: `editorial-explainer`, `kinetic-short`, `dev-screencast-pro`, `documentary-clean`, `product-showcase`.
+   - Supported styles: `editorial-explainer`, `kinetic-short`, `dev-screencast-pro`, `documentary-clean`, `product-showcase`, `sakura`, `netflix-trailer`, `spatial-reel`.
+   - Cinematic scene primitives: `z_layered_title`, `glass_card_orbit`, `pip_cutaway`, `fluted_backdrop`, `floating_pill`, `viewfinder`, plus automatic `FilmAtmosphere` (grain + vignette, anamorphic bars on `netflix-trailer`).
+   - Audio & Music (`MusicStudio` 12 moods + 18 SFX): `trailer_cinema`, `game_action_trailer`, `short_punchy`, `apple_minimal`, `lofi_editorial`, `braam_horn`, `riser_tension`, `reverse_cymbal`, `swoosh_whip`, `camera_shutter`.
    - Optional voiceover: `await video.voice({ text, provider: "auto" | "sapi" | "edge-tts", marker_words })`.
-3. **Inspection & camera choreography:** use `video.inspect(filePath)` or `pulseToCamera(trace)` for UI screencast zooms.
+3. **Inspection & camera choreography:** use `video.inspect(filePath)` or `pulseToCamera(trace)` for UI screencast zooms. Obey staging, timing, and eye trace on fast reels (avoid cluttering simultaneous elements).
 
 ## Stage 3: Guardrails & Verification
 

@@ -29,17 +29,26 @@ SCALES = {
 }
 
 MOOD_PRESETS = {
-    "corporate_tech": {"bpm": 120, "scale": "major", "cutoff": 1050.0, "sidechain": 0.34, "reverb": 0.26, "drive": 1.18},
-    "apple_minimal": {"bpm": 112, "scale": "lydian", "cutoff": 880.0, "sidechain": 0.24, "reverb": 0.34, "drive": 1.10},
-    "cinematic_epic": {"bpm": 100, "scale": "minor", "cutoff": 760.0, "sidechain": 0.28, "reverb": 0.40, "drive": 1.25},
-    "lofi_editorial": {"bpm": 88, "scale": "dorian", "cutoff": 620.0, "sidechain": 0.38, "reverb": 0.30, "drive": 1.22},
-    "dark_cyber": {"bpm": 124, "scale": "minor", "cutoff": 1350.0, "sidechain": 0.45, "reverb": 0.22, "drive": 1.32},
-    "upbeat_saas": {"bpm": 126, "scale": "pentatonic", "cutoff": 1200.0, "sidechain": 0.36, "reverb": 0.24, "drive": 1.16},
+    "corporate_tech": {"bpm": 120, "scale": "major", "cutoff": 1050.0, "sidechain": 0.34, "reverb": 0.26, "drive": 1.18, "prog": [0, 2, 3, 4, 5, 3, 4, 0], "lra": 9, "drone": 0.0},
+    "apple_minimal": {"bpm": 112, "scale": "lydian", "cutoff": 880.0, "sidechain": 0.24, "reverb": 0.34, "drive": 1.10, "prog": [0, 4, 1, 3, 0, 5, 4, 0], "lra": 11, "drone": 0.04},
+    "cinematic_epic": {"bpm": 100, "scale": "minor", "cutoff": 760.0, "sidechain": 0.28, "reverb": 0.42, "drive": 1.26, "prog": [0, 5, 3, 4, 0, 6, 3, 4], "lra": 12, "drone": 0.14},
+    "lofi_editorial": {"bpm": 88, "scale": "dorian", "cutoff": 620.0, "sidechain": 0.38, "reverb": 0.30, "drive": 1.22, "prog": [0, 3, 2, 5, 0, 1, 3, 4], "lra": 9, "drone": 0.03},
+    "dark_cyber": {"bpm": 124, "scale": "minor", "cutoff": 1350.0, "sidechain": 0.45, "reverb": 0.22, "drive": 1.32, "prog": [0, 0, 5, 3, 0, 6, 4, 0], "lra": 10, "drone": 0.10},
+    "upbeat_saas": {"bpm": 126, "scale": "pentatonic", "cutoff": 1200.0, "sidechain": 0.36, "reverb": 0.24, "drive": 1.16, "prog": [0, 2, 4, 3, 0, 3, 4, 0], "lra": 8, "drone": 0.0},
+    "trailer_cinema": {"bpm": 92, "scale": "minor", "cutoff": 680.0, "sidechain": 0.32, "reverb": 0.48, "drive": 1.30, "prog": [0, 5, 6, 3, 0, 5, 4, 0], "lra": 14, "drone": 0.22},
+    "game_action_trailer": {"bpm": 138, "scale": "minor", "cutoff": 1520.0, "sidechain": 0.50, "reverb": 0.26, "drive": 1.38, "prog": [0, 0, 3, 5, 0, 6, 4, 0], "lra": 12, "drone": 0.15},
+    "ambient_atmosphere": {"bpm": 72, "scale": "lydian", "cutoff": 540.0, "sidechain": 0.10, "reverb": 0.55, "drive": 1.04, "prog": [0, 3, 4, 1, 0, 5, 3, 0], "lra": 14, "drone": 0.26},
+    "short_punchy": {"bpm": 128, "scale": "pentatonic", "cutoff": 1380.0, "sidechain": 0.46, "reverb": 0.20, "drive": 1.24, "prog": [0, 3, 4, 2, 0, 4, 3, 0], "lra": 9, "drone": 0.0},
+    "greeting_warm": {"bpm": 104, "scale": "major", "cutoff": 920.0, "sidechain": 0.18, "reverb": 0.36, "drive": 1.08, "prog": [0, 4, 5, 3, 0, 2, 3, 0], "lra": 10, "drone": 0.04},
+    "documentary_narrative": {"bpm": 84, "scale": "dorian", "cutoff": 700.0, "sidechain": 0.22, "reverb": 0.38, "drive": 1.12, "prog": [0, 5, 3, 2, 0, 4, 5, 0], "lra": 12, "drone": 0.12},
 }
 
 SFX_CATEGORIES = [
     "whoosh_light", "whoosh_deep", "glass_slide", "click_soft",
     "ui_pop", "sub_impact", "riser_tension", "chime_resolve",
+    "braam_horn", "heartbeat_pulse", "reverse_cymbal", "shatter_hit",
+    "glitch_stutter", "swoosh_whip", "camera_shutter", "tape_stop",
+    "atmosphere_drone", "tick_countdown",
 ]
 
 
@@ -121,7 +130,7 @@ def read_audio_stereo_ffmpeg(path, ffmpeg_bin="ffmpeg", sr=SR):
     return stereo[:, 0], stereo[:, 1]
 
 
-def encode_output_format(wav_tmp, out_path, ffmpeg_bin="ffmpeg", target_lufs=None):
+def encode_output_format(wav_tmp, out_path, ffmpeg_bin="ffmpeg", target_lufs=None, target_lra=11):
     ext = os.path.splitext(out_path)[1].lower()
     if ext == ".wav" and target_lufs is None:
         shutil.move(wav_tmp, out_path)
@@ -129,7 +138,10 @@ def encode_output_format(wav_tmp, out_path, ffmpeg_bin="ffmpeg", target_lufs=Non
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     args = [ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error", "-i", wav_tmp]
     if target_lufs is not None:
-        args += ["-af", f"loudnorm=I={float(target_lufs)}:TP=-1.0:LRA=8"]
+        if float(target_lra) >= 12.0:
+            args += ["-af", "alimiter=limit=0.89"]
+        else:
+            args += ["-af", f"loudnorm=I={float(target_lufs)}:TP=-1.0:LRA={float(target_lra)}"]
     if ext == ".mp3":
         args += ["-c:a", "libmp3lame", "-b:a", "320k"]
     elif ext in (".m4a", ".aac"):
@@ -248,8 +260,31 @@ def cmd_compose_track(params):
     hat_c = mk_hat(0.072, False, seed + 31)
     hat_o = mk_hat(0.085, True, seed + 37)
 
-    # Progression degrees across bars (evolves per act: intro -> lift -> peak -> resolve)
-    prog_degrees = [0, 2, 3, 4, 5, 3, 4, 0]
+    # Mood-specific progression & optional pre-drop silence breath (cinema trailers)
+    prog_degrees = mood.get("prog") or [0, 2, 3, 4, 5, 3, 4, 0]
+    drop_at_sec = params.get("dropAtSec")
+    silence_gap_sec = float(params.get("silenceGapSec", 0.0))
+    drone_level = float(params.get("droneLevel") if params.get("droneLevel") is not None else mood.get("drone", 0.0))
+
+    if drone_level > 0.005:
+        td = np.arange(n, dtype=np.float64) / SR
+        f0 = _scale_freq(root_hz, scale_ints, 0, octave_shift=-2)
+        f5 = f0 * 1.498
+        dl = (
+            np.sin(2 * np.pi * f0 * td) * 0.55
+            + np.sin(2 * np.pi * (f5 + 0.35) * td) * 0.25
+            + np.sin(2 * np.pi * (f0 * 2.0 - 0.25) * td) * 0.14
+        )
+        dr = (
+            np.sin(2 * np.pi * (f0 - 0.22) * td) * 0.55
+            + np.sin(2 * np.pi * (f5 - 0.30) * td) * 0.25
+            + np.sin(2 * np.pi * (f0 * 2.0 + 0.28) * td) * 0.14
+        )
+        # Slow breathing LFO so atmosphere evolves organically
+        lfo = 0.65 + 0.35 * np.sin(2 * np.pi * 0.11 * td)
+        denv = np.minimum(1.0, td / 0.8) * np.minimum(1.0, (dur - td) / 1.1) * lfo
+        music_l += fft_lp(dl * denv, 360.0) * drone_level
+        music_r += fft_lp(dr * denv, 360.0) * drone_level
 
     for b in range(n_bars):
         bt0 = b * bar_s
@@ -343,16 +378,49 @@ def cmd_compose_track(params):
 
     L = drums_l + music_l
     R = drums_r + music_r
+
+    # Act-based dynamic arc so intro breathes and the climax hits noticeably harder
+    if dur >= 8.0:
+        t_env = np.arange(n, dtype=np.float64) / SR
+        split_t = float(drop_at_sec) if drop_at_sec is not None else dur * 0.42
+        arc = np.where(
+            t_env < split_t,
+            np.linspace(0.38, 0.78, n),
+            np.where(t_env < dur * 0.85, 1.0, np.linspace(1.0, 0.52, n)),
+        )
+        # Smooth the arc transition so there are no clicks
+        arc = np.convolve(arc, np.ones(max(1, int(0.06 * SR))) / max(1, int(0.06 * SR)), mode="same")
+        L *= arc
+        R *= arc
+
     fade = np.ones(n, dtype=np.float64)
     fl = min(n, int(0.75 * SR))
     fade[-fl:] = np.linspace(1.0, 0.0, fl) ** 1.5
     L = np.tanh(L * mood["drive"]) * fade * 0.90
     R = np.tanh(R * mood["drive"]) * fade * 0.90
 
+    # Optional dramatic silence drop right before dropAtSec (0.25s-0.8s cinema breath)
+    if drop_at_sec is not None and silence_gap_sec > 0.02:
+        g1 = int(float(drop_at_sec) * SR)
+        g0 = max(0, int((float(drop_at_sec) - silence_gap_sec) * SR))
+        if g1 > g0 and g0 < n:
+            g1 = min(n, g1)
+            gap_env = np.ones(n, dtype=np.float64)
+            gap_env[g0:g1] = 0.03
+            fi = min(int(0.04 * SR), g0)
+            if fi > 2:
+                gap_env[g0 - fi:g0] = np.linspace(1.0, 0.03, fi)
+            fo = min(int(0.025 * SR), n - g1)
+            if fo > 2:
+                gap_env[g1:g1 + fo] = np.linspace(0.03, 1.0, fo)
+            L *= gap_env
+            R *= gap_env
+
     tmp_wav = out_path + ".tmp.wav"
     write_wav_stereo(tmp_wav, L, R)
-    encode_output_format(tmp_wav, out_path, ffmpeg_bin=ffmpeg_bin, target_lufs=target_lufs)
-    return {"ok": True, "outputPath": out_path, "bpm": bpm, "key": key, "scale": scale_name, "mood": mood_name, "durationSec": dur}
+    target_lra = float(params.get("targetLra") or mood.get("lra", 11))
+    encode_output_format(tmp_wav, out_path, ffmpeg_bin=ffmpeg_bin, target_lufs=target_lufs, target_lra=target_lra)
+    return {"ok": True, "outputPath": out_path, "bpm": bpm, "key": key, "scale": scale_name, "mood": mood_name, "durationSec": dur, "targetLra": target_lra, "silenceGapSec": silence_gap_sec}
 
 
 def cmd_generate_sfx_pack(params):
@@ -383,6 +451,81 @@ def cmd_generate_sfx_pack(params):
         s = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.minimum(1.0, tl / 0.006) * np.exp(-10.0 * tl) * 0.72
         return s, s
 
+    def mk_braam(dur=1.65, base_hz=55.0):
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        det = [-0.6, 0.0, 0.55]
+        l_ch = np.zeros_like(tl)
+        r_ch = np.zeros_like(tl)
+        for idx, d in enumerate(det):
+            f = base_hz + d
+            saw = (
+                np.sin(2 * np.pi * f * tl) * 0.55
+                + np.sin(2 * np.pi * 2 * f * tl) * 0.32
+                + np.sin(2 * np.pi * 3 * f * tl) * 0.22
+                + np.sin(2 * np.pi * 4 * f * tl) * 0.14
+            )
+            if idx == 0:
+                l_ch += saw
+            elif idx == 2:
+                r_ch += saw
+            else:
+                l_ch += saw * 0.65
+                r_ch += saw * 0.65
+        env = np.minimum(1.0, tl / 0.08) * np.exp(-1.55 * tl)
+        l_ch = np.tanh(fft_lp(l_ch * env, 480.0) * 1.8) * 0.72
+        r_ch = np.tanh(fft_lp(r_ch * env, 480.0) * 1.8) * 0.72
+        return l_ch, r_ch
+
+    def mk_heartbeat():
+        dur = 0.78
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        beat1 = np.sin(2 * np.pi * 54.0 * tl) * np.exp(-18.0 * tl) * np.minimum(1.0, tl / 0.01)
+        t2 = np.maximum(0.0, tl - 0.24)
+        beat2 = np.where(tl >= 0.24, np.sin(2 * np.pi * 48.0 * t2) * np.exp(-16.0 * t2) * np.minimum(1.0, t2 / 0.01), 0.0)
+        s = fft_lp((beat1 * 0.78 + beat2 * 0.58), 160.0)
+        return s, s
+
+    def mk_reverse_cymbal(dur=1.15, sd=71):
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        ns = fft_bp(np.random.default_rng(sd).normal(0, 1, len(tl)), 2400, 12500)
+        ns /= (np.max(np.abs(ns)) + 1e-6)
+        env = (tl / dur) ** 3.2 * np.minimum(1.0, (dur - tl) / 0.008)
+        return ns * env * 0.48, np.roll(ns, 41) * env * 0.48
+
+    def mk_shatter(sd=83):
+        dur = 0.62
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        rng = np.random.default_rng(sd)
+        burst = fft_bp(rng.normal(0, 1, len(tl)), 1800, 11000) * np.exp(-14.0 * tl)
+        burst /= (np.max(np.abs(burst)) + 1e-6)
+        sub = np.sin(2 * np.pi * 72.0 * tl) * np.exp(-12.0 * tl)
+        s = burst * 0.55 + sub * 0.52
+        return s, np.roll(burst, 19) * 0.55 + sub * 0.52
+
+    def mk_glitch(sd=97):
+        dur = 0.26
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        rng = np.random.default_rng(sd)
+        base = rng.normal(0, 1, len(tl))
+        gate = ((np.sin(2 * np.pi * 38.0 * tl) > 0.15).astype(np.float64)) * np.exp(-5.0 * tl)
+        s = fft_bp(base, 900, 7200) * gate
+        s /= (np.max(np.abs(s)) + 1e-6)
+        return s * 0.42, np.roll(s, 33) * 0.42
+
+    def mk_tape_stop(dur=0.68):
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        freq = 320.0 * ((1.0 - tl / dur) ** 2.1 + 0.04)
+        s = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.minimum(1.0, tl / 0.01) * (1.0 - (tl / dur) ** 4)
+        s = fft_lp(s, 1400.0) * 0.55
+        return s, s
+
+    def mk_drone_bed(dur=2.5):
+        tl = np.arange(int(dur * SR), dtype=np.float64) / SR
+        l_ch = (np.sin(2 * np.pi * 65.41 * tl) * 0.45 + np.sin(2 * np.pi * 98.0 * tl) * 0.28 + np.sin(2 * np.pi * 130.81 * tl) * 0.16)
+        r_ch = (np.sin(2 * np.pi * 65.15 * tl) * 0.45 + np.sin(2 * np.pi * 98.35 * tl) * 0.28 + np.sin(2 * np.pi * 130.52 * tl) * 0.16)
+        env = np.minimum(1.0, tl / 0.55) * np.minimum(1.0, (dur - tl) / 0.65)
+        return fft_lp(l_ch * env, 420.0) * 0.52, fft_lp(r_ch * env, 420.0) * 0.52
+
     specs = {
         "whoosh_light": mk_whoosh(0.38, 360, 1900, seed + 1),
         "whoosh_deep": mk_whoosh(0.55, 110, 880, seed + 2),
@@ -392,6 +535,16 @@ def cmd_generate_sfx_pack(params):
         "sub_impact": mk_sub(82.0, 42.0, 0.36),
         "riser_tension": mk_whoosh(1.25, 220, 2400, seed + 7),
         "chime_resolve": (karplus_strong_pluck(523.25, 0.95, decay=0.997, seed=seed + 8) * 0.45 + karplus_strong_pluck(783.99, 0.95, decay=0.997, seed=seed + 9) * 0.35, karplus_strong_pluck(659.25, 0.95, decay=0.997, seed=seed + 10) * 0.45 + karplus_strong_pluck(987.77, 0.95, decay=0.997, seed=seed + 11) * 0.35),
+        "braam_horn": mk_braam(1.65, 55.0),
+        "heartbeat_pulse": mk_heartbeat(),
+        "reverse_cymbal": mk_reverse_cymbal(1.15, seed + 21),
+        "shatter_hit": mk_shatter(seed + 23),
+        "glitch_stutter": mk_glitch(seed + 29),
+        "swoosh_whip": mk_whoosh(0.20, 720, 4200, seed + 31),
+        "camera_shutter": mk_click(1400, 7600, seed + 37),
+        "tape_stop": mk_tape_stop(0.68),
+        "atmosphere_drone": mk_drone_bed(2.5),
+        "tick_countdown": mk_click(1800, 4600, seed + 41),
     }
     for name, (sl, sr_ch) in specs.items():
         fp = os.path.join(out_dir, f"{name}.wav")

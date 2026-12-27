@@ -68,3 +68,7 @@ Al completar tareas relevantes en este dominio, actualiza este skill en estilo *
   - `style_pipelines.py`: `dither_npr` (`ShaderToRGB` + noise dither + `ColorRamp`), recetas automotrices (`car_paint_clearcoat`, `automotive_glass` `IOR 1.52`, `headlight_optic`, `tire_rubber`, `brake_caliper_metal`) y urbanas (`urban_concrete_ao`, `facade_plaster_wear`).
   - Nuevas ops (`30 -> 34`): `generate_lods`, `auto_split_roblox`, `validate_roblox_rig`, `export_for_roblox` (también en `blender.*` facade).
   - Verificación real Blender 5.3.1 headless: fachada modular sin preset `audit_quality=100/100`, `LOD0=3300/LOD1=1484/LOD2=558`, `roundtrip_check passed=true`. Referencia: `docs/RESEARCH_X_BLENDER_ROBLOX_40PLUS.md` (48 posts verificados).
+- **2026-12-26 (Python-First Facades `blender.py` / `blender.verify` + Clarification Gate):**
+  - Prefer pure Python `bpy`/`bmesh` authoring via `blender.py(code, { blend_path, audit: true, preview: true })` and `blender.verify(modelPath)` (single-call `auditQuality` + 2x2 preview) instead of legacy preset generators (`quick_model`, `Commercial3D.*`).
+  - When a user brief or reference image lacks dimensions, style, or target engine, clarify briefly (`/grill-me` or 2-4 concrete questions) before generating geometry.
+  - Studio automotive lookdev standard (from X references): separate body panels with `2-4 mm` seams, dark reflective cyclorama floor (`Roughness 0.15-0.25`), overhead strip/rim `AREA` lights, `AgX`, and multi-pass visual inspection.
