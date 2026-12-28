@@ -126,7 +126,7 @@ export async function startResilientTunnel({
   tunnel = "auto",
   port = 8765,
   publicUrl = "",
-  timeoutMs = 15_000,
+  timeoutMs = 25_000,
   maxRetries = Infinity,
   backoffSchedule = DEFAULT_BACKOFF_MS,
   onUrlChanged = null,
@@ -152,13 +152,20 @@ export async function startResilientTunnel({
     };
   }
 
-  const scheduleReconnect = () => {
+  const scheduleReconnect = (reason = "") => {
     if (stopped || retryAttempt >= maxRetries) return;
     const delay = computeBackoffDelay(retryAttempt++, backoffSchedule);
-    onStateChanged?.({ state: "reconnecting", attempt: retryAttempt, delayMs: delay, provider: current.provider });
+    onStateChanged?.({
+      state: "reconnecting",
+      attempt: retryAttempt,
+      delayMs: delay,
+      provider: current.provider,
+      ...(reason ? { warning: reason } : {}),
+    });
     reconnectTimer = setTimeout(async () => {
       if (stopped) return;
       try {
+        await current.stop?.().catch(() => {});
         const next = await starter({ tunnel, port, publicUrl, timeoutMs, isAvailable });
         if (stopped) {
           await next.stop?.();
@@ -171,10 +178,10 @@ export async function startResilientTunnel({
           onUrlChanged?.(next.publicUrl, next);
           watchChild(next);
         } else {
-          scheduleReconnect();
+          scheduleReconnect(next.warning || next.error || "tunnel_retry_failed");
         }
-      } catch {
-        scheduleReconnect();
+      } catch (err) {
+        scheduleReconnect(err?.message || "tunnel_exception");
       }
     }, delay);
     reconnectTimer.unref?.();
@@ -183,26 +190,29 @@ export async function startResilientTunnel({
   const watchChild = (resObj) => {
     const ch = resObj?.child;
     if (!ch || typeof ch.once !== "function") return;
-    ch.once("exit", () => {
-      if (!stopped) scheduleReconnect();
+    ch.once("exit", (code) => {
+      if (!stopped) scheduleReconnect(`child_exit_${code ?? "unknown"}`);
     });
   };
 
-  if (current.ok) {
+  if (current.ok && current.publicUrl) {
     onStateChanged?.({ state: "connected", attempt: 0, provider: current.provider, publicUrl: current.publicUrl });
     watchChild(current);
   } else {
-    onStateChanged?.({ state: "error", provider: current.provider, warning: current.warning });
+    onStateChanged?.({ state: "error", attempt: 0, provider: current.provider, warning: current.warning || current.error });
+    // Auto-recover even if the initial startup timed out (e.g. Tailscale funnel slow start)
+    scheduleReconnect(current.warning || current.error || "initial_start_failed");
   }
 
   return {
     ...current,
-    state: current.ok ? "connected" : "error",
+    state: current.ok ? "connected" : "reconnecting",
     reconnect: async () => {
       if (stopped) return current;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       await current.stop?.().catch(() => {});
       retryAttempt = 0;
+      onStateChanged?.({ state: "reconnecting", attempt: 1, delayMs: 0, provider: current.provider });
       const next = await starter({ tunnel, port, publicUrl, timeoutMs, isAvailable });
       current = next;
       if (next.ok && next.publicUrl) {
@@ -210,7 +220,8 @@ export async function startResilientTunnel({
         onUrlChanged?.(next.publicUrl, next);
         watchChild(next);
       } else {
-        onStateChanged?.({ state: "error", provider: next.provider, warning: next.warning });
+        onStateChanged?.({ state: "error", provider: next.provider, warning: next.warning || next.error });
+        scheduleReconnect(next.warning || next.error || "manual_reconnect_failed");
       }
       return next;
     },

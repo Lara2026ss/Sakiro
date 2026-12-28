@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createZulvakoMcpServer } from "../../../server.mjs";
 import { readBoundedBody } from "../oauth-router.mjs";
-import { readRecentAuditEvents } from "../local-dashboard.mjs";
+import { readRecentAuditEvents, readRecentRemoteLogs } from "../local-dashboard.mjs";
 import { loadVeloConfig } from "../../plus/velo-domain.mjs";
 import { getDiagnostics } from "../../plus/diagnostics.mjs";
 import { VERSION } from "../../../host/src/version.mjs";
@@ -65,6 +65,10 @@ export function buildAdminStatus(gw) {
       publicUrl: gw.getPublicBaseUrl(),
       tunnelProvider: gw.tunnelProvider,
       tunnelState: gw.tunnelState,
+      tunnelAttempt: gw.tunnelAttempt || 0,
+      tunnelLastError: gw.tunnelLastError || "",
+      tunnelConnectedAt: gw.tunnelConnectedAt || 0,
+      tunnelReconnectCount: gw.tunnelReconnectCount || 0,
       uptimeSec: Math.max(0, Math.floor((now - gw.startedAt) / 1000)),
       paused: gw.paused,
       remotePolicy: gw.remotePolicy,
@@ -82,6 +86,10 @@ export function buildAdminStatus(gw) {
         lastToolLabel: gw.stats.lastToolLabel,
         lastToolAt: gw.stats.lastToolAt,
         recentLatencies: gw.stats.recentLatencies.slice(-8),
+        abortedStreams: gw.stats.abortedStreams || 0,
+        expiredSessions: gw.stats.expiredSessions || 0,
+        lastDisconnectAt: gw.stats.lastDisconnectAt || 0,
+        lastDisconnectReason: gw.stats.lastDisconnectReason || "",
       },
       diagnostics: (() => {
         try {
@@ -97,7 +105,8 @@ export function buildAdminStatus(gw) {
       agentRegistry: gw.agentRegistry ? gw.agentRegistry.getSnapshot() : { active_leases: [], known_agents: [], by_source: {} },
       clients: typeof gw.store.listClients === "function" ? gw.store.listClients() : [],
       pinInfo,
-      auditEvents: readRecentAuditEvents(20),
+      auditEvents: readRecentAuditEvents(25),
+      recentLogs: readRecentRemoteLogs(60),
     };
 }
 
@@ -130,11 +139,19 @@ export async function handleMcpRoute(gw, req, res) {
 
     // Track abrupt client disconnects (e.g. mobile Wi-Fi <-> cellular handoff or sleep)
     let clientAborted = false;
+    let sseKeepAlive = null;
     const onAborted = () => {
       clientAborted = true;
+      gw.stats.abortedStreams = (gw.stats.abortedStreams || 0) + 1;
+      gw.stats.lastDisconnectAt = Date.now();
+      gw.stats.lastDisconnectReason = `client_aborted_${req.method}`;
       gw.onLog?.(`[mcp] Client aborted ${req.method} /mcp (sid=${shortSid})`);
     };
     const onClose = () => {
+      if (sseKeepAlive) {
+        clearInterval(sseKeepAlive);
+        sseKeepAlive = null;
+      }
       if (!res.writableEnded && !clientAborted) {
         clientAborted = true;
       }
@@ -142,6 +159,10 @@ export async function handleMcpRoute(gw, req, res) {
     req.once("aborted", onAborted);
     res.once("close", onClose);
     const cleanupSocketListeners = () => {
+      if (sseKeepAlive) {
+        clearInterval(sseKeepAlive);
+        sseKeepAlive = null;
+      }
       req.removeListener("aborted", onAborted);
       res.removeListener("close", onClose);
     };
@@ -150,6 +171,20 @@ export async function handleMcpRoute(gw, req, res) {
       if (sessionId && gw.sessions.has(sessionId)) {
         const entry = gw.sessions.get(sessionId);
         entry.lastUsedAt = Date.now();
+        // Keep SSE GET streams alive across Tailscale/Cloudflare/Google ~5m idle proxy timeouts
+        if (req.method === "GET") {
+          sseKeepAlive = setInterval(() => {
+            if (res.writableEnded || res.destroyed || clientAborted) {
+              clearInterval(sseKeepAlive);
+              sseKeepAlive = null;
+              return;
+            }
+            if (res.headersSent) {
+              try { res.write(": keepalive\n\n"); } catch {}
+            }
+          }, 25_000);
+          sseKeepAlive.unref?.();
+        }
         const headerAgentId = req.headers["x-sakiro-agent-id"] ? String(req.headers["x-sakiro-agent-id"]).trim() : "";
         let parsedBody;
         if (req.method === "POST") {
@@ -222,11 +257,21 @@ export async function handleMcpRoute(gw, req, res) {
           if (gw.sessions.size >= gw.maxSessions) {
             gw._pruneIdleSessions();
             if (gw.sessions.size >= gw.maxSessions) {
-              const oldestKey = gw.sessions.keys().next().value;
-              const oldest = gw.sessions.get(oldestKey);
-              gw.sessions.delete(oldestKey);
-              Promise.resolve(oldest?.transport?.close()).catch(() => {});
-              Promise.resolve(oldest?.server?.close()).catch(() => {});
+              // True LRU eviction (smallest lastUsedAt) instead of insertion order
+              let oldestKey = null;
+              let oldestTs = Infinity;
+              for (const [k, v] of gw.sessions.entries()) {
+                if ((v.lastUsedAt || 0) < oldestTs) {
+                  oldestTs = v.lastUsedAt || 0;
+                  oldestKey = k;
+                }
+              }
+              if (oldestKey !== null) {
+                const oldest = gw.sessions.get(oldestKey);
+                gw.sessions.delete(oldestKey);
+                Promise.resolve(oldest?.transport?.close()).catch(() => {});
+                Promise.resolve(oldest?.server?.close()).catch(() => {});
+              }
             }
           }
 
@@ -287,6 +332,9 @@ export async function handleMcpRoute(gw, req, res) {
       }
 
       if (sessionId) {
+        gw.stats.expiredSessions = (gw.stats.expiredSessions || 0) + 1;
+        gw.stats.lastDisconnectAt = Date.now();
+        gw.stats.lastDisconnectReason = `expired_session_${shortSid}`;
         gw.onLog?.(`[mcp] Expired or unknown session ${req.method} /mcp (sid=${shortSid})`);
       }
       return sendJson(res, sessionId ? 404 : 400, {

@@ -325,7 +325,7 @@ async function main() {
     effMode === "cloudflare"
       ? "2 tools (search, execute)"
       : effMode === "full"
-      ? "6 tools (Workspace, Shell, Machine, Browser, Runner, Guide)"
+      ? "8 tools (6 core + RobloxStudio + Blender)"
       : "4 compact tools (Find, Run, Shell, Dispatch)";
 
   const renderCard = (clearScreen = false) => {
@@ -337,7 +337,7 @@ async function main() {
       ? `${ui.warn("●")} Pausado  (${info.remotePolicy} · ${effMode} ${toolCountLabel})`
       : `${ui.ok("●")} Activo  (${info.remotePolicy} · ${effMode} ${toolCountLabel})`;
     const liveSessions = gw.sessions.size;
-    const shunxText = gw.pulseXAlive ? "ShunX 75 FPS" : "ShunX offline";
+    const veloText = gw.pulseXAlive ? "Velo headless OK" : "Velo standby";
     const secText = info.pin
       ? `OAuth 2.1 + DPAPI listo · PIN ${ui.bold(info.pin)}`
       : "OAuth 2.1 + DPAPI listo";
@@ -348,7 +348,7 @@ async function main() {
       rows: [
         ["Estado", statusText],
         ["Endpoint", ui.accent(getMcpUrl())],
-        ["Sesiones", `${liveSessions} en vivo · ${shunxText}`],
+        ["Sesiones", `${liveSessions} en vivo · ${veloText} · túnel ${gw.tunnelState}`],
         ["Seguridad", secText],
       ],
       footer: "P pausar · C copiar URL · U dashboard · Q salir",
@@ -360,10 +360,20 @@ async function main() {
     tunnel: opts.tunnel,
     port: info.port,
     publicUrl: opts.publicUrl,
-    onStateChanged: ({ state, attempt, delayMs, provider }) => {
+    onStateChanged: ({ state, attempt, delayMs, provider, warning }) => {
       gw.tunnelProvider = provider || opts.tunnel;
       gw.tunnelState = state;
-      appendLogFile(`[tunnel] state=${state} provider=${provider || opts.tunnel} attempt=${attempt ?? 0} delayMs=${delayMs ?? 0}`);
+      gw.tunnelAttempt = attempt ?? 0;
+      if (state === "connected") {
+        gw.tunnelConnectedAt = Date.now();
+        gw.tunnelLastError = "";
+      } else if (state === "reconnecting") {
+        gw.tunnelReconnectCount = (gw.tunnelReconnectCount || 0) + 1;
+        if (warning) gw.tunnelLastError = String(warning).slice(0, 180);
+      } else if (state === "error" && warning) {
+        gw.tunnelLastError = String(warning).slice(0, 180);
+      }
+      appendLogFile(`[tunnel] state=${state} provider=${provider || opts.tunnel} attempt=${attempt ?? 0} delayMs=${delayMs ?? 0}${warning ? ` msg=${warning}` : ""}`);
     },
     onUrlChanged: (newUrl) => {
       if (!opts.publicUrl) {
@@ -388,6 +398,7 @@ async function main() {
 
   gw.tunnelProvider = tunnelRes.provider;
   gw.tunnelState = tunnelRes.state;
+  gw._reconnectTunnel = tunnelRes.reconnect;
   if (tunnelRes.ok && tunnelRes.publicUrl && !opts.publicUrl) {
     gw.publicUrlOverride = tunnelRes.publicUrl;
   }

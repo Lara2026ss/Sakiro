@@ -16,7 +16,7 @@ import { OAuthStore } from "./oauth-store.mjs";
 import { AgentRegistry } from "./agent-registry.mjs";
 import { OAuthBodyError, createOAuthRouter, readBoundedBody } from "./oauth-router.mjs";
 import { getRemotePolicy, isTunneledRequest } from "./remote-policy.mjs";
-import { readRecentAuditEvents, renderLocalDashboardHtml } from "./local-dashboard.mjs";
+import { readRecentAuditEvents, readRecentRemoteLogs, renderLocalDashboardHtml } from "./local-dashboard.mjs";
 import { LiveStreamAuthManager, handleLiveStreamRequest } from "./live-stream-routes.mjs";
 import { ExternalMcpBridge } from "./external-mcp-bridge.mjs";
 import { applyVeloConfigLive, loadVeloConfig } from "../plus/velo-domain.mjs";
@@ -26,7 +26,7 @@ import { VERSION } from "../../host/src/version.mjs";
 const __remoteDir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__remoteDir, "..", "..");
 const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
-const SESSION_IDLE_TTL_MS = 30 * 60_000;
+const SESSION_IDLE_TTL_MS = 4 * 60 * 60_000; // 4h TTL prevents premature 404 disconnects on Gemini App
 
 function sendJson(res, status, payload, extraHeaders = {}) {
   if (!res || res.writableEnded || res.destroyed) return;
@@ -50,7 +50,7 @@ export class RemoteGateway {
     this.onLog = typeof options.onLog === "function" ? options.onLog : null;
     this.onPinIssued = typeof options.onPinIssued === "function" ? options.onPinIssued : null;
     this._notifyHud = typeof options.notifyHud === "function" ? options.notifyHud : async () => ({ ok: true, skipped: true });
-    this.maxSessions = options.maxSessions || 20;
+    this.maxSessions = options.maxSessions || 64;
     this.paused = Boolean(options.paused);
     this.kernel = options.kernel || new PlusKernel({ rootDir: ROOT_DIR, ...options.kernelOpts });
     this._ownsKernel = !options.kernel;
@@ -70,6 +70,11 @@ export class RemoteGateway {
     this.startedAt = Date.now();
     this.tunnelProvider = "none";
     this.tunnelState = "local";
+    this.tunnelAttempt = 0;
+    this.tunnelLastError = "";
+    this.tunnelConnectedAt = 0;
+    this.tunnelReconnectCount = 0;
+    this._reconnectTunnel = null;
     this.pulseXAlive = false;
     this.stats = {
       callsTotal: 0,
@@ -79,6 +84,10 @@ export class RemoteGateway {
       lastToolAt: 0,
       recentLatencies: [],
       callsByTool: {},
+      abortedStreams: 0,
+      expiredSessions: 0,
+      lastDisconnectAt: 0,
+      lastDisconnectReason: "",
     };
   }
 
@@ -319,8 +328,10 @@ export class RemoteGateway {
           paused: status.paused,
           remotePolicy: status.remotePolicy,
           activeSessions: status.activeSessions,
+          sessions: status.sessions,
           pinInfo: status.pinInfo,
           auditEvents: status.auditEvents,
+          recentLogs: status.recentLogs,
           version: status.version,
           toolMode: status.toolMode,
           compactTools: status.compactTools,
@@ -329,10 +340,15 @@ export class RemoteGateway {
           tokenStats: status.tokenStats,
           tunnelProvider: status.tunnelProvider,
           tunnelState: status.tunnelState,
+          tunnelAttempt: status.tunnelAttempt,
+          tunnelLastError: status.tunnelLastError,
+          tunnelReconnectCount: status.tunnelReconnectCount,
           uptimeSec: status.uptimeSec,
           stats: status.stats,
+          capabilities: status.capabilities,
+          clients: status.clients,
           velo: status.velo,
-          pulseX: status.pulseX,
+          liveStream: status.liveStream,
         });
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
@@ -434,7 +450,81 @@ export class RemoteGateway {
           this.streamAuth.setEnabled(next);
           return sendJson(res, 200, { ok: true, ...this.streamAuth.getStatus() });
         }
+        if (pathname === "/admin/tunnel/reconnect" && method === "POST") {
+          if (typeof this._reconnectTunnel !== "function") {
+            return sendJson(res, 400, { ok: false, error: "NO_TUNNEL_CONTROLLER" });
+          }
+          const resObj = await this._reconnectTunnel();
+          return sendJson(res, 200, {
+            ok: Boolean(resObj?.ok),
+            provider: resObj?.provider || this.tunnelProvider,
+            state: this.tunnelState,
+            publicUrl: this.getPublicBaseUrl(),
+            warning: resObj?.warning || resObj?.error || null,
+          });
+        }
+        if (pathname === "/admin/sessions/prune" && method === "POST") {
+          const raw = await readBoundedBody(req, 4 * 1024);
+          let body = {};
+          try { body = raw.trim() ? JSON.parse(raw) : {}; } catch { body = {}; }
+          const pruneAll = Boolean(body.all);
+          let removed = 0;
+          const now = Date.now();
+          for (const [sid, entry] of this.sessions.entries()) {
+            if (pruneAll || now - entry.lastUsedAt > 5 * 60_000) {
+              this.sessions.delete(sid);
+              Promise.resolve(entry.transport.close()).catch(() => {});
+              Promise.resolve(entry.server.close()).catch(() => {});
+              removed += 1;
+            }
+          }
+          return sendJson(res, 200, { ok: true, removed, remaining: this.sessions.size });
+        }
+        if (pathname === "/admin/bridges/reconnect" && method === "POST") {
+          if (!this.externalBridge) {
+            return sendJson(res, 400, { ok: false, error: "BRIDGES_DISABLED" });
+          }
+          const raw = await readBoundedBody(req, 4 * 1024);
+          let body = {};
+          try { body = raw.trim() ? JSON.parse(raw) : {}; } catch { body = {}; }
+          const target = String(body.bridge || "all").trim();
+          const targets = target === "all" ? ["RobloxStudio", "Blender"] : [target];
+          const results = {};
+          for (const name of targets) {
+            if (this.externalBridge.isBridgeTool(name)) {
+              const r = await this.externalBridge.callTool(name, { action: "reconnect" }, { remotePolicy: "full" });
+              try { results[name] = JSON.parse(r.content[0].text); } catch { results[name] = { ok: !r.isError }; }
+            }
+          }
+          return sendJson(res, 200, { ok: true, results, externalMcps: this.externalBridge.getAllStatus() });
+        }
+        if (pathname === "/admin/stats/reset" && method === "POST") {
+          this.stats = {
+            callsTotal: 0,
+            callsError: 0,
+            totalLatencyMs: 0,
+            lastToolLabel: "",
+            lastToolAt: 0,
+            recentLatencies: [],
+            callsByTool: {},
+            abortedStreams: 0,
+            expiredSessions: 0,
+            lastDisconnectAt: 0,
+            lastDisconnectReason: "",
+          };
+          return sendJson(res, 200, { ok: true });
+        }
+        if (pathname === "/admin/logs" && method === "GET") {
+          const lines = Math.min(Math.max(Number(url.searchParams.get("lines") || 80), 10), 250);
+          return sendJson(res, 200, { ok: true, logs: readRecentRemoteLogs(lines) });
+        }
       }
+    }
+
+    if (pathname === "/favicon.ico" && (method === "GET" || method === "HEAD")) {
+      res.writeHead(204);
+      res.end();
+      return;
     }
 
     const handledStream = await handleLiveStreamRequest({
