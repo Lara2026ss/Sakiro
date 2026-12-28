@@ -8,8 +8,6 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createPlusServer } from "../server.mjs";
 import { loadPulseConfig, savePulseConfig } from "../src/plus/pulse-x-domain.mjs";
-import { blenderHdBuild as hdBuild, blenderAuditQuality as auditQuality } from "../src/plus/blender-hd.mjs";
-import { runBlenderJsonJob } from "../src/plus/blender-pro.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -153,57 +151,5 @@ test("v9.9.3 live desktop.understand() UIA+OCR fusion & @1..@N refs", async () =
     assert.ok(typeof u?.readable_outline === "string" && u.readable_outline.length > 20);
   } finally {
     await kernel.shutdown();
-  }
-});
-
-test("v9.9.3 Blender 5.x HD studio preset (architectural_lantern >= 85) vs cheap 1-cube rejection", { timeout: 120000 }, async () => {
-  const tmpDir = path.join(os.tmpdir(), `zulvako_v993_bld_${crypto.randomBytes(4).toString("hex")}`);
-  fs.mkdirSync(tmpDir, { recursive: true });
-  try {
-    // 1. Cheap raw 1-cube MUST fail quality gate
-    const rawCubeBlend = path.join(tmpDir, "raw_cube.blend");
-    const mkCube = await runBlenderJsonJob(
-      `
-_clear_scene()
-bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.5))
-bpy.ops.wm.save_as_mainfile(filepath=PAYLOAD['out_path'])
-_write_result({'ok': True, 'output_path': PAYLOAD['out_path']})
-      `,
-      { out_path: rawCubeBlend },
-      { timeoutMs: 60_000 }
-    );
-    assert.equal(mkCube.ok, true, `Failed to build raw cube: ${mkCube.error || ""}`);
-    const cubeAudit = await auditQuality(rawCubeBlend, { target_score: 85, min_parts: 4 });
-    assert.equal(cubeAudit.ok, true);
-    assert.equal(cubeAudit.passed, false, "Raw 1-cube must FAIL quality gate");
-    assert.ok(
-      (cubeAudit.issues || []).some((i) => /boxy_primitive|cheap_blockout/i.test(String(i?.code || i))),
-      `Expected boxy/cheap_blockout issue, got: ${JSON.stringify(cubeAudit.issues)}`
-    );
-
-    // 2. Studio architectural_lantern preset MUST pass >= 85 with GLB + 2x2 preview
-    const lanternBlend = path.join(tmpDir, "lantern.blend");
-    const lanternGlb = path.join(tmpDir, "lantern.glb");
-    const lanternPrev = path.join(tmpDir, "lantern_preview.jpg");
-    const built = await hdBuild("architectural lantern", {
-      allow_preset: true,
-      output_path: lanternBlend,
-      export_format: "glb",
-      export_path: lanternGlb,
-      preview: true,
-      preview_path: lanternPrev,
-      target_score: 85,
-    });
-    assert.equal(built.ok, true, `hdBuild failed: ${JSON.stringify(built)}`);
-    assert.equal(built.quality?.passed, true, `Expected passed=true, got score=${built.quality?.score}, issues=${JSON.stringify(built.quality?.issues)}`);
-    assert.ok(built.quality.score >= 85, `Expected score >= 85, got ${built.quality.score}`);
-    assert.equal(built.quality.metrics.non_manifold, 0);
-    assert.ok(built.quality.metrics.beveled_objects > 0);
-    assert.ok(built.quality.metrics.pbr_materials > 0);
-    assert.equal(built.quality.metrics.grounded_z, true);
-    assert.ok(fs.existsSync(lanternGlb) && fs.statSync(lanternGlb).size > 2000);
-    assert.ok(fs.existsSync(lanternPrev) && fs.statSync(lanternPrev).size > 2000);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

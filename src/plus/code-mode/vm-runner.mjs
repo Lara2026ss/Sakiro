@@ -35,23 +35,6 @@ import {
   removeTempDir,
 } from "../file-edit-helpers.mjs";
 import { RiskLevel } from "../../../host/src/contracts.mjs";
-import { blenderFromImage, blenderInspect, blenderExport, blenderPreview } from "../blender-pro.mjs";
-import { blenderModelOps, blenderModelInfo, blenderModelEdit, blenderReferenceSculpt, blenderReferenceCompare } from "../blender-model-workflow.mjs";
-import {
-  blenderPlan,
-  blenderReferencePlan,
-  blenderBlockout,
-  blenderRefine,
-  blenderLookdev,
-  blenderAuditQuality,
-  blenderMeasureAssembly,
-  blenderHeadlessRun,
-  blenderHdBuild,
-  blenderReconstruct,
-  blenderPolish,
-  blenderAnimateCamera,
-  blenderRenderFinal,
-} from "../blender-hd.mjs";
 import { getDiagnostics, getTraceById } from "../diagnostics.mjs";
 import { SessionStore } from "../session-store.mjs";
 import { workspaceBootstrap, filesReadBatch } from "../workspace-bootstrap.mjs";
@@ -459,25 +442,9 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
         } else if (name === "files.readBatch") {
           res = await plusKernel._runWithSecurity("Workspace", "files_read_batch", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () =>
             filesReadBatch(parsedArgs.requests, parsedArgs), execCtx);
-        } else if (name === "video.info") {
-          res = await plusKernel.execute("Video", { action: "video_info", args: parsedArgs }, execCtx);
-        } else if (name === "video.download") {
-          res = await plusKernel.execute("Video", { action: "video_download", args: parsedArgs }, execCtx);
-        } else if (name === "video.subtitles") {
-          res = await plusKernel.execute("Video", { action: "video_subtitles", args: parsedArgs }, execCtx);
-        } else if (name === "video.inspect") {
-          res = await plusKernel.execute("Video", { action: "video_inspect", args: parsedArgs }, execCtx);
         } else if (name === "pulse") {
           await ensurePulseXService();
           res = await plusKernel.execute("Workspace", { action: "pulse_run", args: parsedArgs }, execCtx);
-        } else if (name === "video.direct") {
-          res = await plusKernel.execute("Video", { action: "direct_video", args: parsedArgs }, execCtx);
-        } else if (name === "video.run") {
-          res = await plusKernel.execute("Video", { action: "video_run", args: parsedArgs }, execCtx);
-        } else if (name === "video.voice") {
-          res = await plusKernel.execute("Video", { action: "voice_synthesize", args: parsedArgs }, execCtx);
-        } else if (name === "video.pulseToCamera") {
-          res = await plusKernel.execute("Video", { action: "pulse_to_camera", args: parsedArgs }, execCtx);
         } else if (name === "files.read") {
           res = await plusKernel.execute("Workspace", { action: "quick_read", args: parsedArgs }, execCtx);
         } else if (name === "files.write") {
@@ -529,69 +496,6 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
           res = await plusKernel._runWithSecurity("Workspace", "files_undo_last", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => undoLastEdit(parsedArgs), execCtx);
         } else if (name === "files.removeTempDir") {
           res = await plusKernel._runWithSecurity("Workspace", "files_remove_temp_dir", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => removeTempDir(parsedArgs), execCtx);
-        } else if (name === "blender.status") {
-          res = await plusKernel.execute("Blender", { action: "Blender.status", args: parsedArgs }, execCtx);
-        } else if (name === "blender.run") {
-          const isFile = Boolean(parsedArgs.filePath || parsedArgs.filepath || parsedArgs.path);
-          res = await plusKernel.execute(
-            "Blender",
-            { action: isFile ? "Blender.execute_python_file" : "Blender.execute_python", args: parsedArgs },
-            execCtx
-          );
-        } else if (name === "blender.headlessRun") {
-          res = await plusKernel._runWithSecurity(
-            "Blender",
-            "Blender.run_headless_script",
-            RiskLevel.WRITE,
-            parsedArgs,
-            execCtx?.hostMeta || {},
-            async () => blenderHeadlessRun(parsedArgs.filePath || parsedArgs.filepath || parsedArgs.path || parsedArgs.script_path, parsedArgs, execCtx),
-            execCtx
-          );
-        } else if (name === "blender.backupBlend") {
-          res = await plusKernel.execute("Blender", { action: "Blender.backup_blend", args: parsedArgs }, execCtx);
-        } else if (name === "blender.fromImage") {
-          res = await plusKernel._runWithSecurity("Blender", "image_to_3d", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderFromImage(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.inspect") {
-          res = await plusKernel._runWithSecurity("Blender", "inspect", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderInspect(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.export") {
-          res = await plusKernel._runWithSecurity("Blender", "export", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderExport(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.preview") {
-          res = await plusKernel._runWithSecurity("Blender", "preview", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderPreview(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.plan") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.plan", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderPlan(parsedArgs.brief || parsedArgs.preset || "", parsedArgs), execCtx);
-        } else if (name === "blender.blockout") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.blockout", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderBlockout(parsedArgs.spec || parsedArgs, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.refine") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.refine", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderRefine(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.lookdev") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.lookdev", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderLookdev(parsedArgs.model_path || parsedArgs.path, parsedArgs.materials, parsedArgs.lighting, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.auditQuality") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.audit_quality", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderAuditQuality(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.measureAssembly") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.measure_assembly", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderMeasureAssembly(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.hdBuild") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.hd_build", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderHdBuild(parsedArgs.spec || parsedArgs, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.modelOps") {
-          res = blenderModelOps();
-        } else if (name === "blender.modelInfo") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.model_info", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderModelInfo(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.modelEdit") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.model_edit", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderModelEdit(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.referenceSculpt") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.reference_sculpt", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderReferenceSculpt(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.referenceCompare") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.reference_compare", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderReferenceCompare(parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.referencePlan") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.reference_plan", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => blenderReferencePlan(parsedArgs.reference_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.reconstruct") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.reconstruct", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderReconstruct(parsedArgs.reference_path || parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.polish") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.polish", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderPolish(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.animateCamera") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.animate_camera", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderAnimateCamera(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
-        } else if (name === "blender.renderFinal") {
-          res = await plusKernel._runWithSecurity("Blender", "BlenderHD.render_final", RiskLevel.WRITE, parsedArgs, execCtx?.hostMeta || {}, async () => blenderRenderFinal(parsedArgs.model_path || parsedArgs.path, parsedArgs, execCtx), execCtx);
         } else if (name === "debug.diagnostics") {
           res = { ok: true, success: true, domain: "Guide", action: "diagnostics", data: getDiagnostics(parsedArgs), error: null };
         } else if (name === "debug.trace") {
@@ -608,8 +512,6 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
             "files.read", "files.write", "files.list", "files.exists", "files.readLines", "files.patch",
             "files.multiPatch", "files.editLines", "files.insertLines", "files.deleteLines", "files.diff",
             "files.grep", "files.tree", "files.outline", "files.readSymbol", "files.checkSyntax", "files.undoLast", "files.removeTempDir",
-            "blender.status", "blender.run", "blender.headlessRun", "blender.backupBlend", "blender.fromImage", "blender.inspect", "blender.export", "blender.preview",
-            "blender.modelOps", "blender.modelInfo", "blender.modelEdit", "blender.referenceSculpt", "blender.referenceCompare", "blender.referencePlan", "blender.reconstruct", "blender.plan", "blender.blockout", "blender.refine", "blender.lookdev", "blender.auditQuality", "blender.measureAssembly", "blender.hdBuild",
             "debug.diagnostics", "debug.trace", "help", "snippets",
           ];
           const didYouMean = suggestClosest(name, knownShortcuts);

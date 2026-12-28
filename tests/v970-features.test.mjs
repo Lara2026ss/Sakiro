@@ -1,19 +1,9 @@
+import { PlusKernel } from "../src/plus/plus-kernel.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { PlusKernel } from "../src/plus/plus-kernel.mjs";
-import {
-  buildYtDlpDownloadArgs,
-  buildYtDlpInfoArgs,
-  parseSubtitleText,
-  sanitizeTemplate,
-  validateMediaUrl,
-  videoDownload,
-  videoInfo,
-  videoSubtitles,
-} from "../src/plus/media-downloader.mjs";
 import { closeAllShellSessions, listShellSessions } from "../host/src/domains/shell.mjs";
 import { evaluateRemotePolicy } from "../src/remote/remote-policy.mjs";
 import { RiskLevel } from "../host/src/contracts.mjs";
@@ -34,17 +24,6 @@ test("v9.7.0 search discovery & v9.6.4 regressions", async () => {
     const ocrTop3 = ocrSearch.data.matches.slice(0, 3).map((m) => m.action);
     assert.ok(ocrTop3.includes("desktop_ocr"), `Expected desktop_ocr in top-3, got: ${ocrTop3.join(", ")}`);
 
-    const blenderSearch = await kernel.execute("search", { query: "import_model" });
-    const importMatch = blenderSearch.data.matches.find((m) => String(m.action).includes("import_model"));
-    assert.ok(importMatch, "Should find import_model");
-    assert.ok(!String(importMatch.call || "").includes("Blender.Blender."), "No double Blender prefix");
-
-    const ytSearch = await kernel.execute("search", { query: "descargar video youtube" });
-    const ytTop3 = ytSearch.data.matches.slice(0, 3).map((m) => m.action);
-    assert.ok(
-      ytTop3.some((a) => a === "video_download" || a === "video" || a === "video_info"),
-      `Expected video_download in top-3, got: ${ytTop3.join(", ")}`
-    );
 
     const psSearch = await kernel.execute("search", { query: "powershell sesion" });
     const psTop3 = psSearch.data.matches.slice(0, 3).map((m) => m.action);
@@ -123,92 +102,6 @@ test("v9.7.0 terminal: dry_run, UTF-8, persistent session, execFile, tail/grep, 
   }
 });
 
-test("v9.7.0 media-downloader: URL/flag anti-injection, template guard, mocked yt-dlp, JobManager & remote policy", async () => {
-  // Reject dangerous URLs
-  assert.throws(() => validateMediaUrl("file:///C:/Windows/win.ini"));
-  assert.throws(() => validateMediaUrl("javascript:alert(1)"));
-  assert.throws(() => validateMediaUrl("-f best https://youtube.com/watch?v=123"));
-  assert.throws(() => validateMediaUrl("https://user:pass@example.com/v.mp4"));
-  assert.equal(validateMediaUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-
-  // Reject path traversal template
-  assert.throws(() => sanitizeTemplate("../../evil.mp4"));
-  assert.throws(() => sanitizeTemplate("C:\\Windows\\evil.mp4"));
-
-  // Verify info & download args include '--' separator
-  const infoArgs = buildYtDlpInfoArgs("https://www.youtube.com/watch?v=abc123");
-  assert.equal(infoArgs[infoArgs.length - 2], "--");
-
-  const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), "zlv-dl-test-"));
-  try {
-    const dlSpec = buildYtDlpDownloadArgs("https://www.youtube.com/watch?v=abc123", {
-      output_dir: tmpOut,
-      format: "audio_mp3",
-      subtitles: ["es", "invalid lang; rm -rf"],
-    });
-    assert.equal(dlSpec.format, "audio_mp3");
-    assert.ok(dlSpec.args.includes("--audio-format"));
-    assert.ok(dlSpec.args.includes("mp3"));
-    assert.ok(dlSpec.args.includes("--"));
-    assert.ok(dlSpec.args.includes("es"));
-    assert.ok(!dlSpec.args.some((a) => String(a).includes("rm -rf")));
-
-    // Subtitle parser deduplicates rolling cues
-    const parsed = parseSubtitleText(`WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n<c>Hola</c> mundo\n\n00:00:02.000 --> 00:00:04.000\nHola mundo\n\n00:00:04.000 --> 00:00:06.000\nSegunda línea\n`);
-    assert.equal(parsed.text, "Hola mundo Segunda línea");
-    assert.equal(parsed.segment_count, 2);
-
-    // Mocked videoInfo
-    const info = await videoInfo("https://www.youtube.com/watch?v=abc123", {
-      _ytdlpInvocation: { exe: "yt-dlp", prefixArgs: [], method: "mock" },
-      _runProcess: async () => ({
-        code: 0,
-        stdout: JSON.stringify({
-          id: "abc123",
-          title: "Demo Video",
-          uploader: "SANIKO",
-          duration: 120,
-          formats: [{ format_id: "18", ext: "mp4", height: 720, resolution: "1280x720", filesize: 123456 }],
-          subtitles: { es: [], en: [] },
-        }),
-        stderr: "",
-      }),
-    });
-    assert.equal(info.ok, true);
-    assert.equal(info.title, "Demo Video");
-    assert.equal(info.duration_sec, 120);
-    assert.deepEqual(info.subtitles, ["es", "en"]);
-
-    // Mocked videoDownload with background JobManager
-    const fakeJobMgr = {
-      calls: 0,
-      start(fn, meta) {
-        this.calls += 1;
-        return { ok: true, job_id: "job_mock_dl", status: "running", label: meta.label };
-      },
-    };
-    const bgRes = await videoDownload("https://www.youtube.com/watch?v=abc123", { output_dir: tmpOut, background: true }, { jobManager: fakeJobMgr });
-    assert.equal(bgRes.ok, true);
-    assert.equal(bgRes.job_id, "job_mock_dl");
-    assert.equal(fakeJobMgr.calls, 1);
-
-    // HUD icon mapping for YouTube download
-    const hud = detectHudForSubAction({
-      kind: "shortcut",
-      action: "video.download",
-      args: { url: "https://www.youtube.com/watch?v=abc123" },
-    });
-    assert.equal(hud.icon, "youtube");
-
-    // Remote policy: balanced allows Video.video_download, readonly blocks it
-    const bal = evaluateRemotePolicy({ domain: "Video", action: "video_download", risk: RiskLevel.WRITE, remotePolicy: "balanced" });
-    assert.equal(bal.allowed, true);
-    const ro = evaluateRemotePolicy({ domain: "Video", action: "video_download", risk: RiskLevel.WRITE, remotePolicy: "readonly" });
-    assert.equal(ro.allowed, false);
-  } finally {
-    try { fs.rmSync(tmpOut, { recursive: true, force: true }); } catch {}
-  }
-});
 
 test("v9.7.0 workspace.bootstrap() & files.readBatch()", async () => {
   const boot = await workspaceBootstrap(REPO_ROOT, { depth: 1, include_rules: true, include_skills: true });
@@ -286,11 +179,6 @@ test("v9.7.1: guards -ec/-enc/-EncodedCommand, shell-session FIFO recovery, batc
   const { searchCatalogDts } = await import("../src/plus/dts-generator.mjs");
   const k = new PlusKernel();
   try {
-    const q1 = searchCatalogDts(k, "descargar video youtube", { limit: 5 });
-    assert.equal(q1.dts_truncated, false);
-    assert.equal(q1.matches[0].call, "Runtime.video_download");
-    assert.ok(!q1.matches.slice(0, 5).some((m) => /cache_clear|cache_stats/.test(m.action)));
-
     const q2 = searchCatalogDts(k, "workspace bootstrap", { limit: 5 });
     assert.equal(q2.dts_truncated, false);
     assert.equal(q2.matches[0].call, "Runtime.workspace");
@@ -300,9 +188,9 @@ test("v9.7.1: guards -ec/-enc/-EncodedCommand, shell-session FIFO recovery, batc
     assert.equal(q3.dts_truncated, false);
     assert.equal(q3.matches[0].call, "Runtime.sh");
 
-    const q4 = searchCatalogDts(k, "blender image 3d", { limit: 5 });
+    const q4 = searchCatalogDts(k, "roblox studio luau", { limit: 5 });
     assert.equal(q4.dts_truncated, false);
-    assert.equal(q4.matches[0].call, "Runtime.blender");
+    assert.equal(q4.matches[0].domain, "RobloxStudio");
     assert.equal(q4.dts.includes("Blender.Blender."), false);
 
     const q5 = searchCatalogDts(k, "ocr boxes", { limit: 5 });

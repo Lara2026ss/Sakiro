@@ -9,7 +9,6 @@ import { validateHumanLuau } from "../studio/src/domains/roblox-core/luau-human-
 import { registerCoreDomains } from "../studio/src/domains/core-domains.mjs";
 import { registerExpertDomains } from "../studio/src/domains/expert-domains.mjs";
 import { registerWorldDomains } from "../studio/src/domains/world-domains.mjs";
-import { registerBlenderDomains } from "../studio/src/domains/blender-domains.mjs";
 
 const __testsDir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__testsDir, "..");
@@ -99,7 +98,6 @@ test("Domain Wiring: all new AAA operations are registered on target domains", (
   registerCoreDomains(kernel);
   registerExpertDomains(kernel);
   registerWorldDomains(kernel);
-  registerBlenderDomains(kernel);
 
   assert.ok(kernel.subdomains.get("Luau").operations.validate_human_style);
   assert.ok(kernel.subdomains.get("Effects").operations.create_vfx_layer_stack);
@@ -115,7 +113,6 @@ test("Domain Wiring: all new AAA operations are registered on target domains", (
   assert.ok(kernel.subdomains.get("Playtest").operations.scaffold_vehicle_replication);
   assert.ok(kernel.subdomains.get("Playtest").operations.scaffold_parallel_actor_pool);
   assert.ok(kernel.subdomains.get("Playtest").operations.audit_place_performance);
-  assert.ok(kernel.subdomains.get("Pipeline").operations.import_blender_package);
 });
 
 test("All scaffolded Luau modules pass validateHumanLuau with 0 errors and 0 warnings", async () => {
@@ -235,7 +232,6 @@ test("VFX, Rig, UI & Streaming specs enforce rate budgets, R15/R6 parts, and fle
 test("World.import_blender_package & Pipeline.import_blender_package map PBR, CollisionFidelity & triangle caps", async () => {
   const kernel = createMockKernel();
   registerWorldDomains(kernel);
-  registerBlenderDomains(kernel);
   const bridge = createMockBridge();
 
   const tmpManifest = path.join(os.tmpdir(), `sakiro_blender_manifest_${Date.now()}.json`);
@@ -254,7 +250,7 @@ test("World.import_blender_package & Pipeline.import_blender_package map PBR, Co
   );
 
   try {
-    const res = await kernel.subdomains.get("Pipeline").operations.import_blender_package.local({
+    const res = await kernel.subdomains.get("World").operations.import_blender_package.local({
       bridge,
       args: {
         manifestPath: tmpManifest,
@@ -319,7 +315,6 @@ test("LOC limits: all new modules stay within strict line budgets", () => {
     ["studio/src/domains/roblox-world/animation-rig-domain.mjs", 300],
     ["studio/src/domains/roblox-world/ui-pro-domain.mjs", 300],
     ["studio/src/domains/roblox-world/aaa-world-domain.mjs", 350],
-    ["studio/src/domains/blender/pipeline-domain.mjs", 450],
   ];
   for (const [rel, maxLoc] of limits) {
     const lines = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8").split(/\r?\n/).length;

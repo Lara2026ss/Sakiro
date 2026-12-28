@@ -74,7 +74,6 @@ async function main() {
           let exposedName = op;
           if ((domainName === "Web" || domainName === "Workspace") && hName === "Orbit") exposedName = `orbit_${op}`;
           else if ((domainName === "Web" || domainName === "Workspace") && hName === "LinkedIn") exposedName = `linkedin_${op}`;
-          else if (domainName === "Video" && hName === "Creative") exposedName = `creative_${op}`;
           record(exposedName, `host:${hName}`, isValidHandler(opDef.handler));
           if (!opDef.inputSchema || typeof opDef.inputSchema.parse !== "function") {
             issues.push({ kind: "invalid_zod_schema", domain: domainName, action: exposedName, hostDomain: hName });
@@ -102,13 +101,11 @@ async function main() {
 
     // Verify no double prefixes in search() .d.ts output across key queries
     const doublePrefixQueries = [
-      "blender image 3d",
-      "blender hd modelar",
-      "blender quality audit",
+      "roblox studio luau",
       "git status",
-      "descargar video youtube",
       "workspace bootstrap",
       "desktop ocr",
+      "browser screenshot",
     ];
     const doublePrefixRe = /\b([A-Z][a-zA-Z0-9]+)\.\1\./;
     for (const q of doublePrefixQueries) {

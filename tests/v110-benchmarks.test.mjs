@@ -6,7 +6,6 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import { validateSafePath, validateZipNoSlip } from "../host/src/security/guards.mjs";
 import { redactSensitiveUrlParams, bumpDomGeneration, validateSnapshotRef } from "../src/plus/cdp-bridge.mjs";
-import { assertSafeMediaArgPath, checkFfmpegHealth } from "../studio/src/media/ffmpeg-utils.mjs";
 import { JobManager } from "../src/plus/job-manager.mjs";
 import { RemoteGateway } from "../src/remote/remote-gateway.mjs";
 import { createPlusServer } from "../server.mjs";
@@ -40,10 +39,6 @@ test("v1.1.0 Web/CDP & Video: URL redaction, STALE_SNAPSHOT_REF, and FFmpeg CWE-
   const chk = validateSnapshotRef("tab_1", staleRef);
   assert.equal(chk.ok, false);
   assert.equal(chk.error_code, "STALE_SNAPSHOT_REF");
-
-  assert.throws(() => assertSafeMediaArgPath("-filter_complex"), /CWE-88/);
-  const ff = checkFfmpegHealth();
-  assert.equal(typeof ff.ok, "boolean");
 });
 
 test("v1.1.0 Workspace CSV formula escaping + Code Mode batch & truncated metadata", async () => {

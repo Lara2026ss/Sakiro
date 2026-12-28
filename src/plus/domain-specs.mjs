@@ -88,59 +88,12 @@ export const PLUS_DOMAIN_SPECS = [
     simpleActions: ["execute", "batch", "search", "describe", "snippet"],
   },
   {
-    name: "Blender",
-    description:
-      "Motor Blender 5.x Python-first (bpy/bmesh): modelado HD/AAA desde código Python limpio (blender.py / blender.run / blender.headlessRun), verificación visual + auditoría en 1 paso (blender.verify), motor componible BlenderEngine (cámara calibrada, likeness, LODs, auto_split_roblox, export_for_roblox) y contact sheet 2x2.",
-    starCapabilities: [
-      "blender.py(bpyCode, { blend_path, preview: true }) — Autoría Python bpy/bmesh + preview 2x2 en 1 turno",
-      "blender.verify(blendPath) — Auditoría topológica + renders multi-ángulo en 1 paso",
-      "blender.{headlessRun,exportForRoblox,generateLods,autoSplitRoblox,sceneDiff,worldHdriTune} — Pipeline producción y Roblox",
-    ],
-    executeOneLiner: 'await blender.status()',
-    hostDomains: [],
-    studioSubdomains: [
-      "Blender",
-      "BlenderStudio",
-      "BlenderHD",
-      "BlenderEngine",
-      "Animation",
-      "Facial",
-      "Characters",
-      "Sets",
-      "VFX",
-      "Lookdev",
-      "MeshEdit",
-      "Interact",
-      "Commercial3D",
-    ],
-    studioMega: "Blender",
-    simpleActions: Object.keys(SIMPLE_ACTIONS.Blender),
-  },
-  {
-    name: "Video",
-    description:
-      "Estudio editorial de video y audio ($0): TimelineProject -> Remotion 4 (7 estilos incl. netflix-trailer y spatial-reel, ZLayeredTitle, GlassCardOrbit, PipCutaway, FlutedGlassBackdrop, FilmAtmosphere), TTS word-sync, MusicStudio 12 moods + 18 SFX, sidechain -14 LUFS y descargas yt-dlp/FFmpeg.",
-    starCapabilities: [
-      "video.direct(timeline) / video.run(code) — Producción cinematográfica MP4 1080p60 con Remotion 4",
-      "audio.{bgm,sfx,mix,voice} — 12 moods musicales, 18 categorías SFX, locución y master -14 LUFS",
-      "video.{info,subtitles,download,inspect} — Ingesta y análisis multimedia",
-    ],
-    executeOneLiner: 'await video.info("https://www.youtube.com/watch?v=dQw4w9WgXcQ")',
-    hostDomains: ["Creative"],
-    studioSubdomains: ["VideoEditor", "VideoFX", "MusicStudio", "TikTokPipeline", "ScreenSim", "MotionWeb"],
-    simpleActions: Object.keys(SIMPLE_ACTIONS.Video),
-    prefixMap: {
-      creative_: "Creative",
-    },
-  },
-  {
     name: "RobloxStudio",
     description:
-      "Ingeniería en vivo para Roblox Studio (16 subdominios: instancias, scripts Luau, mundo, terreno, iluminación, UI, física, rigging, playtest) y pipeline directo Blender HD -> Roblox GLB/FBX.",
+      "Ingeniería en vivo para Roblox Studio (15 subdominios: instancias, scripts Luau, mundo, terreno, iluminación, UI, física, rigging, playtest).",
     starCapabilities: [
       "roblox.status() / roblox.execute(luauCode) — Inspección y ejecución Luau en Studio",
       "roblox.{listInstances,getScript,setScript,playtest} — Edición de scripts y pruebas",
-      "zulvako.RobloxStudio['Pipeline.import_blender_asset'](...) — Puente Blender HD -> Roblox",
     ],
     executeOneLiner: "await roblox.status()",
     hostDomains: [],
@@ -160,7 +113,6 @@ export const PLUS_DOMAIN_SPECS = [
       "Playtest",
       "Effects",
       "Rig",
-      "Pipeline",
     ],
     studioMega: "RobloxStudio",
     includeStudioRoutingParams: true,
@@ -169,7 +121,7 @@ export const PLUS_DOMAIN_SPECS = [
   {
     name: "Guide",
     description:
-      "Mapa vivo de los 9 Mega-Dominios, buscador tokenizado .d.ts, recetas ejecutables, diagnóstico integral de herramientas (doctor), gestión de plugins ESM y Flight Recorder de errores/trazas.",
+      "Mapa vivo de los 7 Mega-Dominios, buscador tokenizado .d.ts, recetas ejecutables, diagnóstico integral de herramientas (doctor), gestión de plugins ESM y Flight Recorder de errores/trazas.",
     starCapabilities: [
       "zulvako.Guide.overview() / recipes() / doctor({ fix: true }) — Mapa completo y auto-reparación",
       "debug.diagnostics() / debug.trace(traceId) — Flight Recorder de bugs y latencias",

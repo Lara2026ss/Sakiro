@@ -1,6 +1,5 @@
 /** Canonical 15 Local Domains Registry for Zulvako Host v4.0.0 (Node.js Native Engine). */
 
-import { createCreativeDomain } from "./creative.mjs";
 import { createDevDomain } from "./dev.mjs";
 import { createDocumentsDomain } from "./documents.mjs";
 import { createFilesDomain } from "./files.mjs";
@@ -30,7 +29,6 @@ export const CANONICAL_DOMAINS = [
   "WindowControl",
   "Workflows",
   "Services",
-  "Creative",
   "LinkedIn",
 ];
 
@@ -49,7 +47,6 @@ export function registerAllDomains(engine) {
     createWindowControlDomain,
     createWorkflowsDomain,
     createServicesDomain,
-    createCreativeDomain,
     createLinkedInDomain,
   ];
   for (const factory of factories) {

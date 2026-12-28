@@ -5,18 +5,15 @@
 
 export const SYNONYM_GROUPS = [
   ["git", "status", "diff", "commit", "branch", "repo", "repositorio", "cambios", "git_inspect", "inspect_git_repo", "terminal", "shell", "run"],
-  ["pantalla", "screen", "understand", "entender", "semantic", "semantico", "click", "clic", "double_click", "right_click", "middle_click", "mouse_move", "mouse_down", "mouse_up", "mouse_drag", "mouse_wheel", "ventana", "window", "windows", "ui", "uia", "desktop", "escritorio", "automatizar", "teclado", "mouse", "cursor", "drag", "wheel", "shunx", "shunx_run", "shunx_see", "shunx_act", "shunx_service", "sakiro", "75fps", "pulse", "pulse_run", "pulse_see", "pulse_act", "pulse_record", "snapshot", "capture", "captura", "monitor", "hud", "toggle", "prender", "apagar", "live", "grabar", "grabacion", "macro", "record", "ocr", "click_text", "texto", "pegar", "prompt", "escribir", "type_instant", "send_keys", "portapapeles", "paste", "paste_prompt", "pasteprompt", "iphone", "remoto"],
-  ["video", "clip", "mp4", "render", "remotion", "short", "tiktok", "subtitulos", "subtitles", "srt", "audio", "foley", "bgm", "timeline", "direct_video", "video_run", "edit_patch", "quick_edit", "quick_short", "render_vector", "voz", "voice", "tts", "narracion", "voice_synthesize", "cache", "cache_stats", "cache_clear", "camara", "camera", "zoom", "screencast", "pulse_to_camera", "code_diff", "diagrama", "flujo", "diagram_flow", "recibo", "receipt_scroll", "subtitle_burner"],
+  ["pantalla", "screen", "understand", "entender", "semantic", "semantico", "click", "clic", "double_click", "right_click", "middle_click", "mouse_move", "mouse_down", "mouse_up", "mouse_drag", "mouse_wheel", "camera", "rotate", "ventana", "window", "windows", "ui", "uia", "desktop", "escritorio", "automatizar", "teclado", "mouse", "cursor", "drag", "wheel", "shunx", "shunx_run", "shunx_see", "shunx_act", "shunx_service", "sakiro", "75fps", "pulse", "pulse_run", "pulse_see", "pulse_act", "pulse_record", "snapshot", "capture", "captura", "monitor", "hud", "toggle", "prender", "apagar", "live", "grabar", "grabacion", "macro", "record", "ocr", "click_text", "texto", "pegar", "prompt", "escribir", "type_instant", "send_keys", "portapapeles", "paste", "paste_prompt", "pasteprompt", "iphone", "remoto"],
   ["archivo", "archivos", "file", "files", "leer", "read", "escribir", "write", "carpeta", "folder", "dir", "ls", "quick_read", "quick_write", "list_dir", "read_text", "write_text", "docx", "pdf", "xlsx", "excel", "word", "patch", "multiPatch", "reemplazar", "lineas", "lines", "readLines", "readBatch", "editLines", "insertLines", "deleteLines", "applyAndCheck", "findAndReplaceBatch", "editar", "codigo", "code", "diff", "grep", "buscar", "tree", "arbol", "outline", "estructura", "readSymbol", "simbolo", "checkSyntax", "sintaxis", "undoLast", "deshacer", "undo"],
   ["comando", "command", "cmd", "powershell", "pwsh", "shell", "terminal", "ejecutar", "exec", "sh", "npm", "node", "python", "dotnet", "winget", "build", "test", "run", "run_powershell", "run_cmd", "run_bg", "project_check"],
-  ["blender", "sakiro", "modelEdit", "modelInfo", "modelOps", "referenceSculpt", "referenceCompare", "extrude", "subdivide", "vertices", "iterative", "versiones", "animacion", "3d", "hd", "modelar", "modelo", "model", "escena", "scene", "material", "pbr", "mesh", "bmesh", "bevel", "subsurf", "quality", "audit", "calidad", "blockout", "refine", "lookdev", "plan", "hdBuild", "auditQuality", "animacion", "animate", "quick_scene", "quick_model", "quick_animate", "quick_render", "fromImage", "image_to_3d", "relief", "silhouette", "reference", "inspect", "export", "glb", "fbx", "obj", "preview", "scene_diff", "inspect_node_graph", "world_hdri_tune", "diagnostic_orbit_capture", "export_roundtrip_check", "hdri", "orbit", "roundtrip", "node_graph"],
   ["roblox", "robloxstudio", "luau", "studio", "script", "scripts", "terreno", "terrain", "part", "instances", "pipeline"],
   ["sistema", "system", "ram", "cpu", "memoria", "memory", "telemetria", "telemetry", "proceso", "procesos", "process", "portapapeles", "clipboard", "get_telemetry", "list_processes", "get_clipboard"],
   ["juegos", "juego", "game", "games", "gog", "mod", "mods", "steam", "load_order"],
   ["doctor", "diagnostico", "diagnose", "salud", "health", "estado", "status", "overview", "recipes", "recetas", "pulse_service", "plugin", "plugins"],
   ["web", "http", "https", "dns", "red", "network", "navegador", "browser", "chrome", "edge", "cdp", "dom", "pagina", "page", "orbit", "linkedin", "conexion", "connection", "test_connection", "dns_resolve", "cdp_status", "cdp_dom", "cdp_open", "cdp_click", "cdp_fill", "cdp_eval", "cdp_screenshot"],
   ["codigo", "code", "snippet", "snippets", "macro", "batch", "describe", "search", "execute", "help", "sesion", "session", "memoria", "memory", "estado", "state"],
-  ["descargar", "download", "youtube", "yt-dlp", "ytdlp", "mp3", "wav", "playlist", "video_download", "video_info", "video_subtitles", "transcripcion", "transcript"],
   ["bootstrap", "workspace", "contexto", "arranque", "readBatch", "batch", "lote", "multiples", "hash_short", "multiPatch"],
 ];
 
@@ -103,43 +100,11 @@ export const RUNTIME_HELPERS = [
   },
   {
     domain: "Runtime",
-    action: "video_download",
-    description: "Descarga de videos y audio de primera clase (YouTube/web vía yt-dlp sin shell + JobManager): video.info(url), video.download(url, opts), video.subtitles(url, opts), video.inspect(filePath).",
-    tags: ["descargar", "download", "youtube", "video", "yt-dlp", "ytdlp", "mp4", "mp3", "wav", "audio", "subtitulos", "subtitles", "transcripcion", "info", "playlist", "background"],
-    dts: "declare namespace video { function info(url: string): Promise<Envelope>; function download(url: string, opts?: { output_dir?: string; format?: 'best'|'1080p'|'720p'|'480p'|'audio_mp3'|'audio_wav'; subtitles?: string[]; embed_subs?: boolean; playlist?: boolean; max_items?: number; filename_template?: string; cookies_from_browser?: 'chrome'|'edge'|'firefox'; cookies_file?: string; background?: boolean }): Promise<Envelope>; function subtitles(url: string, opts?: { lang?: string }): Promise<Envelope>; function inspect(filePath: string, opts?: any): Promise<Envelope>; }",
-    example: 'const info = await video.info("https://www.youtube.com/watch?v=..."); const dl = await video.download(url, { format: "720p", background: true });',
-  },
-  {
-    domain: "Runtime",
-    action: "video",
-    description: "Atajo de primera clase en execute para Video Director: video.direct(timeline), video.run(code), video.voice(opts) y video.pulseToCamera(trace, opts).",
-    tags: ["editar", "video", "mp4", "render", "remotion", "direct_video", "video_run", "short", "foley", "voz", "tts", "narracion", "subtitulos", "srt", "cache", "camara", "zoom", "screencast"],
-    dts: "declare const video: { direct(timeline: Record<string, unknown>): Promise<Envelope>; run(code: string, opts?: Record<string, unknown>): Promise<Envelope>; voice(opts: { text: string; provider?: 'auto'|'sapi'|'edge-tts'|'mock'; voice?: string; rate?: number; marker_words?: Record<string, string>; no_cache?: boolean }): Promise<Envelope>; pulseToCamera(trace: Record<string, unknown>, opts?: { zoom?: number; min_step_sec?: number }): Promise<Envelope>; info(url: string): Promise<Envelope>; download(url: string, opts?: any): Promise<Envelope>; subtitles(url: string, opts?: any): Promise<Envelope>; inspect(filePath: string, opts?: any): Promise<Envelope> };",
-    example: 'const v = await video.voice({ text: "Hola mundo", provider: "sapi", marker_words: { hi: "Hola" } });',
-  },
-  {
-    domain: "Runtime",
     action: "shunx",
     description: "Alias de primera clase de desktop para el motor ShunX .NET 10 (75fps HUD, UIA+OCR, game input, live stream). Expone la misma interfaz que desktop.* y las acciones Workspace.shunx_run/shunx_see/shunx_act/shunx_service.",
     tags: ["shunx", "sakiro", "75fps", "shunx_run", "shunx_see", "shunx_act", "shunx_service", "desktop", "pantalla", "hud", "uia", "ocr"],
     dts: "declare const shunx: typeof desktop;",
     example: 'const u = await shunx.understand({ scope: "foreground" });',
-  },
-  {
-    domain: "BlenderEngine",
-    action: "session_init",
-    description: "Motor Blender 5.x componible sin presets (26 acciones): session_init, set_blueprint, load_reference, checkpoint, rollback, mesh_create, mesh_edit, modifier_stack, assembly_align, measure_assembly, add_layer_detail, material_build, toon_outline, lighting_setup, rig_setup, animate_object, animate_camera, render_inspection, audit_quality, render_final, export_asset, scene_diff, inspect_node_graph, world_hdri_tune, diagnostic_orbit_capture, export_roundtrip_check.",
-    tags: ["blender", "sakiro", "engine", "non-preset", "bmesh", "npr", "toon", "cel", "clay", "cute", "photoreal", "stylized", "checkpoint", "blueprint", "reference", "rig", "animate", "inspection", "audit_quality", "scene_diff", "inspect_node_graph", "world_hdri_tune", "diagnostic_orbit_capture", "export_roundtrip_check"],
-    dts: "declare function BlenderEngine(op: string, args: Record<string, any>): Promise<Envelope>;",
-    example: 'await zulvako.Blender["BlenderEngine.session_init"]({ workspace_dir: tmp, name: "Lamp", style: "photoreal" });',
-  },
-  {
-    domain: "Runtime",
-    action: "blender",
-    description: "Atajo Blender 5.x HD en execute: status, run, headlessRun, backupBlend, plan, blockout, refine, lookdev, polish, reconstruct, animateCamera, renderFinal, auditQuality, measureAssembly, hdBuild, fromImage, inspect, export, preview 2x2 JPEG y las 5 ops de diagnóstico/paridad (sceneDiff, inspectNodeGraph, worldHdriTune, diagnosticOrbitCapture, exportRoundtripCheck).",
-    tags: ["blender", "sakiro", "modelEdit", "modelInfo", "modelOps", "referenceSculpt", "referenceCompare", "extrude", "subdivide", "vertices", "iterative", "versiones", "animacion", "3d", "hd", "modelar", "quality", "audit", "plan", "blockout", "refine", "lookdev", "polish", "pulir", "reconstruct", "reconstruir", "animateCamera", "animar", "renderFinal", "agx", "cycles", "ciudad", "city_block", "carro", "sports_car", "personaje", "hdBuild", "auditQuality", "measureAssembly", "headlessRun", "backupBlend", "parts.json", "image", "imagen", "fromImage", "image_to_3d", "relief", "silhouette", "reference", "inspect", "export", "glb", "fbx", "obj", "preview", "scene_diff", "sceneDiff", "inspect_node_graph", "inspectNodeGraph", "world_hdri_tune", "worldHdriTune", "diagnostic_orbit_capture", "diagnosticOrbitCapture", "export_roundtrip_check", "exportRoundtripCheck"],
-    dts: "declare const blender: { modelOps(): Promise<Envelope>; modelInfo(p: string | Record<string, unknown>): Promise<Envelope>; modelEdit(o: {model_path?: string; output_path?: string; operations: any[]; preview?: boolean; reference_path?: string}): Promise<Envelope>; referenceSculpt(o: any): Promise<Envelope>; referenceCompare(o: any): Promise<Envelope>; referencePlan(p: string, o?: any): Promise<Envelope>; status(o?: any): Promise<Envelope>; run(code: string, o?: any): Promise<Envelope>; headlessRun(filePath: string, o?: any): Promise<Envelope>; backupBlend(filePath: string): Promise<Envelope>; plan(brief: string, o?: any): Promise<Envelope>; blockout(spec: any, o?: any): Promise<Envelope>; refine(p: string, ops?: any): Promise<Envelope>; lookdev(p: string, mats?: any, lighting?: string, o?: any): Promise<Envelope>; polish(p: string, o?: any): Promise<Envelope>; reconstruct(refPath: string, o?: any): Promise<Envelope>; animateCamera(p: string, o?: any): Promise<Envelope>; renderFinal(p: string, o?: any): Promise<Envelope>; auditQuality(p: string): Promise<Envelope>; measureAssembly(p: string, o?: any): Promise<Envelope>; hdBuild(spec: any, o?: any): Promise<Envelope>; fromImage(p: string, o?: any): Promise<Envelope>; inspect(p: string): Promise<Envelope>; export(p: string, o?: any): Promise<Envelope>; preview(p: string, o?: any): Promise<Envelope>; sceneDiff(o?: any): Promise<Envelope>; inspectNodeGraph(o?: any): Promise<Envelope>; worldHdriTune(o?: any): Promise<Envelope>; diagnosticOrbitCapture(o?: any): Promise<Envelope>; exportRoundtripCheck(o?: any): Promise<Envelope> };",
-    example: 'const m = await blender.hdBuild("city_block", { export_format: "glb" });',
   },
   {
     domain: "Runtime",

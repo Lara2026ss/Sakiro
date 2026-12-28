@@ -23,18 +23,15 @@ import { searchCatalogDts } from "./dts/search-and-validate.mjs";
 const execFileAsync = promisify(execFile);
 
 const V7_TOPICS = {
-  execute: { domain: "Code", action: "execute", description: "Ejecuta JS async en sandbox node:vm con barrera real de realm, compilación VM cacheada, parallel/mapLimit/batch/sleep y fachadas para los 9 Mega-Dominios: desktop.*, pulse(), sh(), files.*, docs.*, browser.*, web.*, blender.*, video.*, audio.*, roblox.*, sys.*, debug.*, state.*, jobs.*, snippets.* y zulvako.<Dominio>.<accion>()." },
-  search: { domain: "Code", action: "search", description: "Índice invertido ultrarrápido (palabras clave + sinónimos ES/EN) sobre las 614+ acciones y helpers, devolviendo firmas TypeScript (.d.ts) y ejemplos ejecutables." },
+  execute: { domain: "Code", action: "execute", description: "Ejecuta JS async en sandbox node:vm con barrera real de realm, compilación VM cacheada, parallel/mapLimit/batch/sleep y fachadas para los 7 Mega-Dominios: desktop.*, pulse(), sh(), files.*, docs.*, browser.*, web.*, roblox.*, sys.*, debug.*, state.*, jobs.*, snippets.* y zulvako.<Dominio>.<accion>()." },
+  search: { domain: "Code", action: "search", description: "Índice invertido ultrarrápido (palabras clave + sinónimos ES/EN) sobre todas las acciones y helpers, devolviendo firmas TypeScript (.d.ts) y ejemplos ejecutables." },
   describe: { domain: "Code", action: "describe", description: "Devuelve firmas TypeScript (.d.ts) granulares para un target ('Dominio', 'Dominio.accion') o lista targets[] con límite max_chars." },
   snippet: { domain: "Code", action: "snippet", description: "Administra macros JS reutilizables (op: 'save' | 'list' | 'get' | 'run' | 'delete')." },
   batch: { domain: "Code", action: "batch", description: "Ejecuta un arreglo de llamadas { domain, action, args } secuencialmente o en paralelo (también disponible como await batch(calls) dentro de execute)." },
-  pulse_x: { domain: "Workspace", action: "pulse_run", description: "Motor nativo Windows .NET 10 con percepción semántica desktop.understand() (UIA + OCR fusionados), HUD 3D Gemini Agent animado con toggle libre de 5 vías y kill-switch Esc." },
+  pulse_x: { domain: "Workspace", action: "pulse_run", description: "Motor nativo Windows .NET 10 headless (ShunX) con percepción semántica desktop.understand() (UIA + OCR fusionados) y ráfagas rápidas." },
   understand: { domain: "Workspace", action: "pulse_see", description: "Comprensión semántica total de Windows sin píxeles (await desktop.understand()): fusiona árbol UIA + Windows OCR + jerarquía espacial + estado de controles + readable_outline." },
-  pulse_toggle: { domain: "Workspace", action: "pulse_service", description: "Control libre de Pulse X y su HUD 3D en 5 vías: CLI (pulse on|off|toggle, pulse hud on|off|toggle, pulse sound on|off), System Tray, Dashboard /ui, Hotkey Ctrl+Alt+Shift+P y MCP desktop.hud()." },
-  blender_hd: { domain: "Blender", action: "BlenderHD.hd_build", description: "Pipeline Blender 5.x HD de 5 etapas con auto-refinamiento (plan -> blockout -> refine -> lookdev PBR -> auditQuality >= 85), hard-surface/orgánico avanzado e imagen a 3D." },
   warm_shell: { domain: "Terminal", action: "run", description: "Sesión PowerShell persistente pre-calentada por defecto (default_session ~25-80ms, aislamiento de cwd, UTF-8 garantizado y escape shell:'cold')." },
-  video_director: { domain: "Video", action: "direct_video", description: "Compilador TimelineProject -> Remotion 4 + TTS word-sync + caché SHA-256 + Auto-Foley + BGM -14 LUFS + yt-dlp." },
-  code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute, >90% ahorro en tools/list) con acceso completo a los 9 Mega-Dominios." },
+  code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute, >90% ahorro en tools/list) con acceso completo a los 7 Mega-Dominios." },
   security_profile: { domain: "System", action: "get_environment_info", description: "Política Personal sin fricción por defecto (permite shutdown programado, ajustes de usuario y paquetes; bloquea solo riesgo catastrófico irreversible con código humano de 6 caracteres)." },
   plugins: { domain: "Guide", action: "doctor", description: "Sistema de plugins ESM de usuario en ZULVAKO_PLUGINS_DIR o ~/.zulvako/plugins, integrados con _runWithSecurity y .d.ts." },
 };
@@ -74,8 +71,6 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
           "sh (pre-warmed PowerShell, sh.exec, sh.git, sh.bg, sh.pipeline)",
           "files (readLines, patch, multiPatch, outline, grep, tree, applyAndCheck)",
           "docs (wordRead, wordCreate, pdfRead, pdfCreate, excelRead, excelWrite, csv)",
-          "blender (hdBuild, plan, blockout, refine, lookdev, auditQuality, fromImage, preview, export)",
-          "video (direct, run, voice, info, subtitles, download, inspect) & audio (sfx, bgm, mix)",
           "browser (CDP launch, open, dom, click, fill, eval, screenshot) & web (fetch, dnsResolve)",
           "roblox (status, execute, listInstances, getScript, setScript, playtest)",
           "sys (telemetry, processes, services, clipboard, env, lastErrors) & debug (diagnostics, trace)",

@@ -178,7 +178,7 @@ test("Plugins + Guide: MCP Resource zulvako://plugins/loaded y retiro de guías 
     assert.equal(hostExp.ok, true);
     assert.equal(hostExp.data.engine, "host");
 
-    const studioExp = await kernel.execute("Guide", { action: "explain", args: { operation: "Blender.get_scene_info" } });
+    const studioExp = await kernel.execute("Guide", { action: "explain", args: { operation: "Studio.get_studio_state" } });
     assert.equal(studioExp.ok, true);
     assert.equal(studioExp.data.engine, "studio");
 
@@ -254,10 +254,9 @@ test("Plugins: Guide.plugins (list, reload, scaffold) + atajo plugins.* en execu
   }
 });
 
-test("Barrels Bloque 1: services, studio-bridge y tiktok-pipeline preservan catálogo y fixes", async () => {
+test("Barrels Bloque 1: services y studio-bridge preservan catálogo y fixes", async () => {
   const { createServicesDomain } = await import("../host/src/domains/services.mjs");
   const { StudioBridge } = await import("../studio/src/bridge/studio-bridge.mjs");
-  const { registerTikTokPipelineDomain } = await import("../studio/src/domains/tiktok-pipeline-domain.mjs");
   const { isValidLocalHostHeader } = await import("../studio/src/bridge/studio/http-helpers.mjs");
 
   // 1. Services barrel preserves all 9 PSeInt ops
@@ -288,25 +287,4 @@ test("Barrels Bloque 1: services, studio-bridge y tiktok-pipeline preservan cat�
   await bridgeHigh.stop();
   assert.equal(bridgeHigh.mode, "stopped");
   void bridge;
-
-  // 3. TikTokPipeline barrel preserves all 3 ops & safe manifest JSON handling
-  const registered = [];
-  registerTikTokPipelineDomain({ registerDomain: (d) => registered.push(d) });
-  assert.equal(registered.length, 1);
-  assert.deepEqual(
-    Object.keys(registered[0].operations).sort(),
-    ["build_tiktok_short", "generate_expressive_dialogue", "generate_tts"]
-  );
-  const tmpBadJson = path.join(os.tmpdir(), `zulvako_bad_manifest_${Date.now()}.json`);
-  fs.writeFileSync(tmpBadJson, "{ bad json", "utf8");
-  try {
-    const res = await registered[0].operations.build_tiktok_short.local({
-      kernel: {},
-      args: { manifestPath: tmpBadJson },
-    });
-    assert.equal(res.ok, false);
-    assert.match(res.error, /Manifest JSON inválido/);
-  } finally {
-    fs.rmSync(tmpBadJson, { force: true });
-  }
 });

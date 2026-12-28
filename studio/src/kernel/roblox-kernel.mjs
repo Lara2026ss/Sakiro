@@ -5,7 +5,6 @@
  * backward-compatible subdomain routing, and AbortSignal cancellation.
  */
 import { StudioBridge } from "../bridge/studio-bridge.mjs";
-import { BlenderBridge } from "../bridge/blender-bridge.mjs";
 
 export class RobloxKernel {
   constructor(options = {}) {
@@ -16,11 +15,6 @@ export class RobloxKernel {
       port: options.port,
       host: options.host,
       enableNative: options.enableNative !== false,
-    });
-    this.blender = new BlenderBridge({
-      rootDir: this.rootDir,
-      port: options.blenderPort,
-      host: options.blenderHost,
     });
     this.subdomains = new Map();
     this.megaDomains = new Map();

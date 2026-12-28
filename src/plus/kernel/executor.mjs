@@ -236,7 +236,7 @@ export async function executeKernelTool(kernel, toolName, rawArgs = {}, ctx = {}
           mergedParams,
           { ...ctx, hostMeta, studioMeta }
         );
-      if (toolName === "Video" || toolName === "Blender" || toolName === "Web" || ctx?.isRemote) {
+      if (toolName === "Web" || ctx?.isRemote) {
         return kernel._runWithSecurity(toolName, resolvedAction, simpleRisk, mergedParams, hostMeta, runSimple, ctx);
       }
       return runSimple();
@@ -292,13 +292,7 @@ export async function executeKernelTool(kernel, toolName, rawArgs = {}, ctx = {}
         if (toolName === "RobloxStudio" && !kernel._studioInited) {
           await kernel.ensureStudioInit();
         }
-        const targetMega =
-          spec.studioMega ||
-          (targetSub === "MusicStudio"
-            ? "VideoEditor"
-            : targetSub === "TikTokPipeline" || targetSub === "ScreenSim" || targetSub === "MotionWeb"
-            ? "StudioPipeline"
-            : "VideoEditor");
+        const targetMega = spec.studioMega || "RobloxStudio";
         return kernel.studioKernel.execute(
           targetMega,
           { operation: opString, subtool: targetSub || undefined, args: mergedParams, ...studioMeta },

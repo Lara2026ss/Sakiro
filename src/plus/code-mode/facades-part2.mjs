@@ -299,16 +299,6 @@ export const VM_PREFIX_PART2 = `
         : { ...(stepsOrCode || {}), ...(opts || {}) };
       return invoke("shortcut", "pulse", "", payload);
     };
-    const video = {
-      direct: (timeline = {}) => invoke("shortcut", "video.direct", "", timeline || {}),
-      run: (codeOrOpts, opts = {}) => invoke("shortcut", "video.run", "", typeof codeOrOpts === "string" ? { code: codeOrOpts, ...(opts || {}) } : { ...(codeOrOpts || {}), ...(opts || {}) }),
-      voice: (opts = {}) => invoke("shortcut", "video.voice", "", typeof opts === "string" ? { text: opts } : (opts || {})),
-      pulseToCamera: (trace, opts = {}) => invoke("shortcut", "video.pulseToCamera", "", { trace, opts }),
-      info: (url, opts = {}) => invoke("shortcut", "video.info", "", { url: String(url || ""), ...(opts || {}) }),
-      download: (url, opts = {}) => invoke("shortcut", "video.download", "", { url: String(url || ""), ...(opts || {}) }),
-      subtitles: (url, opts = {}) => invoke("shortcut", "video.subtitles", "", { url: String(url || ""), ...(opts || {}) }),
-      inspect: (filePath, opts = {}) => invoke("shortcut", "video.inspect", "", { file_path: String(filePath || ""), ...(opts || {}) }),
-    };
     const files = {
       read: (p, opts = {}) => invoke("shortcut", "files.read", "", { path: String(p || ""), ...(opts || {}) }),
       write: (p, content, opts = {}) => invoke("shortcut", "files.write", "", { path: String(p || ""), content: String(content ?? ""), ...(opts || {}) }),
@@ -332,65 +322,6 @@ export const VM_PREFIX_PART2 = `
       checkSyntax: (paths) => invoke("shortcut", "files.checkSyntax", "", { paths: Array.isArray(paths) ? paths : [String(paths || "")] }),
       undoLast: (p) => invoke("shortcut", "files.undoLast", "", p ? { path: String(p) } : {}),
       removeTempDir: (p) => invoke("shortcut", "files.removeTempDir", "", typeof p === "string" ? { path: p } : (p || {})),
-    };
-    const blender = {
-      status: (opts = {}) => invoke("shortcut", "blender.status", "", opts || {}),
-      run: (codeOrOpts, opts = {}) => invoke("shortcut", "blender.run", "", typeof codeOrOpts === "string" ? { code: codeOrOpts, script: codeOrOpts, ...(opts || {}) } : { ...(codeOrOpts || {}), ...(opts || {}) }),
-      py: async (code, opts = {}) => {
-        const o = opts && typeof opts === "object" ? opts : {};
-        const runRes = await invoke("shortcut", "blender.run", "", { code: String(code || ""), script: String(code || ""), ...o });
-        const modelPath = o.blend_path || o.model_path || runRes?.data?.blend_path || runRes?.blend_path;
-        if (!modelPath || runRes?.ok === false) return runRes;
-        const out = { ok: true, run: runRes };
-        if (o.audit) {
-          out.audit = await invokeInternal("shortcut", "blender.auditQuality", "", { model_path: modelPath });
-        }
-        if (o.preview) {
-          out.preview = await invokeInternal("shortcut", "blender.preview", "", { model_path: modelPath, ...(typeof o.preview === "object" ? o.preview : {}) });
-        }
-        return out;
-      },
-      verify: async (modelPath, opts = {}) => {
-        const o = opts && typeof opts === "object" ? opts : {};
-        const p = typeof modelPath === "string" ? modelPath : (modelPath?.model_path || modelPath?.path || "");
-        const [audit, preview] = await Promise.all([
-          invoke("shortcut", "blender.auditQuality", "", { model_path: p, ...o }),
-          invokeInternal("shortcut", "blender.preview", "", { model_path: p, ...o }),
-        ]);
-        return { ok: Boolean(audit?.ok !== false && preview?.ok !== false), model_path: p, audit, preview };
-      },
-      fromImage: (imagePath, opts = {}) => invoke("shortcut", "blender.fromImage", "", typeof imagePath === "string" ? { image_path: imagePath, ...(opts || {}) } : (imagePath || {})),
-      inspect: (modelPath, opts = {}) => invoke("shortcut", "blender.inspect", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      export: (modelPath, opts = {}) => invoke("shortcut", "blender.export", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      preview: (modelPath, opts = {}) => invoke("shortcut", "blender.preview", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      plan: (brief, opts = {}) => invoke("shortcut", "blender.plan", "", typeof brief === "string" ? { brief, ...(opts || {}) } : { ...(brief || {}), ...(opts || {}) }),
-      blockout: (spec, opts = {}) => invoke("shortcut", "blender.blockout", "", { spec: spec || {}, ...(opts || {}) }),
-      refine: (modelPath, ops = {}) => invoke("shortcut", "blender.refine", "", { model_path: String(modelPath || ""), ...(ops || {}) }),
-      lookdev: (modelPath, materials = {}, lighting = "studio", opts = {}) => invoke("shortcut", "blender.lookdev", "", { model_path: String(modelPath || ""), materials, lighting, ...(opts || {}) }),
-      auditQuality: (modelPath, opts = {}) => invoke("shortcut", "blender.auditQuality", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      measureAssembly: (modelPath, opts = {}) => invoke("shortcut", "blender.measureAssembly", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      headlessRun: (filePath, opts = {}) => invoke("shortcut", "blender.headlessRun", "", typeof filePath === "string" ? { filePath, ...(opts || {}) } : (filePath || {})),
-      backupBlend: (filePath) => invoke("shortcut", "blender.backupBlend", "", typeof filePath === "string" ? { filePath } : (filePath || {})),
-      hdBuild: (spec, opts = {}) => invoke("shortcut", "blender.hdBuild", "", typeof spec === "string" ? { spec, ...(opts || {}) } : { spec: spec || {}, ...(opts || {}) }),
-      modelOps: () => invoke("shortcut", "blender.modelOps", "", {}),
-      modelInfo: (modelPath) => invoke("shortcut", "blender.modelInfo", "", typeof modelPath === "string" ? { model_path: modelPath } : (modelPath || {})),
-      modelEdit: (opts = {}) => invoke("shortcut", "blender.modelEdit", "", opts),
-      referenceSculpt: (opts = {}) => invoke("shortcut", "blender.referenceSculpt", "", opts),
-      referenceCompare: (opts = {}) => invoke("shortcut", "blender.referenceCompare", "", opts),
-      referencePlan: (refPath, opts = {}) => invoke("shortcut", "blender.referencePlan", "", typeof refPath === "string" ? { reference_path: refPath, ...(opts || {}) } : (refPath || {})),
-      reconstruct: (refPath, opts = {}) => invoke("shortcut", "blender.reconstruct", "", typeof refPath === "string" ? { reference_path: refPath, ...(opts || {}) } : (refPath || {})),
-      polish: (modelPath, opts = {}) => invoke("shortcut", "blender.polish", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      animateCamera: (modelPath, opts = {}) => invoke("shortcut", "blender.animateCamera", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      renderFinal: (modelPath, opts = {}) => invoke("shortcut", "blender.renderFinal", "", typeof modelPath === "string" ? { model_path: modelPath, ...(opts || {}) } : (modelPath || {})),
-      sceneDiff: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.scene_diff", opts || {}),
-      inspectNodeGraph: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.inspect_node_graph", opts || {}),
-      worldHdriTune: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.world_hdri_tune", opts || {}),
-      diagnosticOrbitCapture: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.diagnostic_orbit_capture", opts || {}),
-      exportRoundtripCheck: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.export_roundtrip_check", opts || {}),
-      generateLods: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.generate_lods", opts || {}),
-      autoSplitRoblox: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.auto_split_roblox", opts || {}),
-      validateRobloxRig: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.validate_roblox_rig", opts || {}),
-      exportForRoblox: (opts = {}) => invoke("zulvako", "Blender", "BlenderEngine.export_for_roblox", opts || {}),
     };
     const shunx = desktop;
     const debug = {
@@ -498,13 +429,6 @@ export const VM_PREFIX_PART2 = `
       setScript: (opts = {}) => invoke("zulvako", "RobloxStudio", "Scripts.write", opts || {}),
       playtest: (opts = {}) => invoke("zulvako", "RobloxStudio", "Playtest.start_stop_play", opts || {}),
     };
-    const audio = {
-      sfx: (opts = {}) => invoke("zulvako", "Video", "MusicStudio.generate_sfx", opts || {}),
-      bgm: (opts = {}) => invoke("zulvako", "Video", "MusicStudio.generate_music", opts || {}),
-      mix: (opts = {}) => invoke("zulvako", "Video", "VideoEditor.mix_audio", opts || {}),
-      voice: (opts = {}) => video.voice(opts),
-    };
-    const music = audio;
     const state = {
       set: (key, value) => invoke("state", "set", "", { key: String(key ?? ""), value }),
       get: function(key, fallback) { return invoke("state", "get", "", { key: String(key ?? ""), hasFallback: arguments.length > 1, fallback }); },
@@ -583,7 +507,7 @@ export const VM_PREFIX_PART2 = `
     };
     const session = {};
 
-    return async function runUserCode(zulvako, z, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, video, files, blender, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, audio, music, debug, batch, shunx) {
+    return async function runUserCode(zulvako, z, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, debug, batch, shunx) {
       "use strict";\n`;
-export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, video, files, blender, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, audio, music, debug, batch, shunx);
+export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, debug, batch, shunx);
   })`;

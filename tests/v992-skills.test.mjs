@@ -10,15 +10,13 @@ test("v9.9.2 scripts/validate-skills.mjs validates all 10 repo skills with 0 iss
   const report = JSON.parse(out);
   assert.equal(report.ok, true);
   assert.equal(report.issues_count, 0);
-  assert.equal(report.repo.count, 11);
+  assert.equal(report.repo.count, 9);
   assert.ok(report.repo.meta_chars < 6000, `Expected compact metadata budget < 6000 chars, got ${report.repo.meta_chars}`);
   for (const req of [
     "sakiro-core-dev",
     "sakiro-agent-ops",
     "sakiro-gemini-app",
     "shunx-desktop-hud",
-    "blender-hd-mastery",
-    "video-director-studio",
     "browser-cdp-automation",
     "docs-office-pdf",
     "roblox-studio-pipeline",

@@ -105,7 +105,7 @@ test("Code Mode search (.d.ts ES/EN + ocr/jobs), batch, shortcuts and snippets C
     assert.equal(sv.ok, true);
     const rn = await kernel.execute("Code", { action: "snippet", op: "run", name: "quick_ov" });
     assert.equal(rn.ok, true);
-    assert.equal(rn.data.result, 9);
+    assert.equal(rn.data.result, 7);
     const dl = await kernel.execute("Code", { action: "snippet", op: "delete", name: "quick_ov" });
     assert.equal(dl.ok, true);
   } finally {
@@ -368,8 +368,7 @@ test("v9.6.1: files.{tree,outline,readSymbol,patch STALE_FILE/hint,multiPatch at
         const mapped = await mapLimit([1, 2, 3, 4], 2, async (x) => x * 10);
         let tries = 0;
         const retried = await retry(async () => { tries++; if (tries < 2) throw new Error("blip"); return "ok"; }, { times: 3, delay_ms: 10 });
-        const blSt = await blender.status();
-        return { tree, rl, outline, sym, stale, miss, okPatch, mpFail, afterRollback, syn, undone, gCount, mapped, retried, tries, blOk: typeof blSt?.ok === "boolean" };
+        return { tree, rl, outline, sym, stale, miss, okPatch, mpFail, afterRollback, syn, undone, gCount, mapped, retried, tries };
       `,
     });
     assert.equal(r.ok, true, JSON.stringify(r.error));
@@ -404,7 +403,6 @@ test("v9.6.1: files.{tree,outline,readSymbol,patch STALE_FILE/hint,multiPatch at
     assert.equal(detectHudForToolCall({ name: "execute", args: { code: "await files.checkSyntax(['a.mjs'])" }, isRemote: false }).icon, "pencil");
     assert.equal(res.retried, "ok");
     assert.equal(res.tries, 2);
-    assert.equal(res.blOk, true);
   } finally {
     await kernel.shutdown();
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -9,7 +9,6 @@ import { redactData } from "../host/src/security/redactor.mjs";
 import { applyTailGrep } from "../host/src/domains/shell-session.mjs";
 import { patchFileText, removeTempDir } from "../src/plus/file-edit-helpers.mjs";
 import { filesReadBatch, workspaceBootstrap } from "../src/plus/workspace-bootstrap.mjs";
-import { buildYtDlpDownloadArgs, buildYtDlpInfoArgs, videoInfo } from "../src/plus/media-downloader.mjs";
 import { PlusKernel } from "../src/plus/plus-kernel.mjs";
 import { searchCatalogDts } from "../src/plus/dts-generator.mjs";
 import { runCodeMode } from "../src/plus/code-mode.mjs";
@@ -163,10 +162,10 @@ test("v9.7.2: search() has no double-prefix example and dts_truncated: false on 
   try {
     const queries = [
       "ocr boxes",
-      "descargar video youtube",
+      "workspace bootstrap",
       "workspace bootstrap",
       "powershell sesion",
-      "blender image 3d",
+      "desktop ocr",
       "editar codigo lineas",
       "crear documento pdf excel",
     ];
@@ -183,24 +182,6 @@ test("v9.7.2: search() has no double-prefix example and dts_truncated: false on 
   }
 });
 
-test("v9.7.2: media-downloader validates cookies_from_browser whitelist & bot-check hint", async () => {
-  const args = buildYtDlpInfoArgs("https://www.youtube.com/watch?v=dQw4w9WgXcQ", { cookies_from_browser: "edge" });
-  assert.ok(args.includes("--cookies-from-browser"));
-  assert.ok(args.includes("edge"));
-
-  assert.throws(
-    () => buildYtDlpDownloadArgs("https://www.youtube.com/watch?v=dQw4w9WgXcQ", { cookies_from_browser: "safari" }),
-    /cookies_from_browser/i
-  );
-
-  await assert.rejects(
-    () => videoInfo("https://www.youtube.com/watch?v=dQw4w9WgXcQ", {
-      _ytdlpInvocation: { exe: "yt-dlp", prefixArgs: [], method: "mock" },
-      _runProcess: async () => ({ code: 1, stdout: "", stderr: "ERROR: Sign in to confirm you're not a bot" }),
-    }),
-    /cookies_from_browser/i
-  );
-});
 
 test("v9.7.2: Streamable HTTP auto-persists state by Mcp-Session-Id and clears on DELETE /mcp", async () => {
   const tmpVault = fs.mkdtempSync(path.join(os.tmpdir(), "zulvako_v972_gw_"));

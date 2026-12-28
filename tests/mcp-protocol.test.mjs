@@ -28,13 +28,13 @@ test("MCP Tool Modes: compact default (4 tools: Search, Code, Terminal, Plus), c
 
     const full = kernel.listTools({ mode: "full" });
     assert.deepEqual(full.map((t) => t.name), [
-      "Workspace", "Terminal", "System", "Web", "Code", "Blender", "Video", "RobloxStudio", "Guide",
+      "Workspace", "Terminal", "System", "Web", "Code", "RobloxStudio", "Guide",
     ]);
 
     const cfChars = JSON.stringify(cloudflare).length;
     const fullChars = JSON.stringify(full).length;
     const reduction = 1 - cfChars / fullChars;
-    assert.ok(reduction >= 0.9, `Expected >=90% reduction, got ${(reduction * 100).toFixed(1)}%`);
+    assert.ok(reduction >= 0.85, `Expected >=85% reduction, got ${(reduction * 100).toFixed(1)}%`);
     assert.ok(Math.ceil(cfChars / 4) <= 350, `Expected <=350 tokens, got ~${Math.ceil(cfChars / 4)}`);
   } finally {
     await kernel.shutdown();
@@ -47,15 +47,15 @@ test("Guide, Workspace quick_read, Terminal and Web routing work cleanly", async
     const ov = await kernel.execute("Guide", { action: "overview" });
     assert.equal(ov.ok, true);
     assert.equal(ov.data.version, PLUS_VERSION);
-    assert.equal(ov.data.domains.length, 9);
+    assert.equal(ov.data.domains.length, 7);
 
     const exPulse = await kernel.execute("Guide", { action: "explain", operation: "pulse_run" });
     assert.equal(exPulse.ok, true);
     assert.equal(exPulse.data.engine, "pulse-x");
 
-    const la = await kernel.execute("Guide", { action: "list_actions", domain: "Blender" });
+    const la = await kernel.execute("Guide", { action: "list_actions", domain: "Terminal" });
     assert.equal(la.ok, true);
-    assert.ok(la.data.simple_actions.includes("quick_model"));
+    assert.ok(la.data.simple_actions.includes("run"));
 
     const pkg = await kernel.execute("Workspace", { action: "quick_read", path: path.join(ROOT, "package.json") });
     assert.equal(pkg.ok, true);

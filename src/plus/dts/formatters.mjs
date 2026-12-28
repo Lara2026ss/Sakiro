@@ -118,7 +118,6 @@ export function getActionMeta(plusKernel, domainName, actionName) {
     const extraTags = [];
     if (domainName === "Terminal" && actionName === "run") extraTags.push("shell", "powershell", "cmd", "git", "status", "npm", "node", "sh");
     if (domainName === "Terminal" && actionName === "git_inspect") extraTags.push("git", "status", "diff", "branch", "repo");
-    if (domainName === "Video" && (actionName === "direct_video" || actionName === "video_run")) extraTags.push("editar", "video", "remotion", "mp4", "foley");
     if (domainName === "Workspace" && (actionName === "quick_read" || actionName === "quick_write")) extraTags.push("files", "archivo", "leer", "escribir");
     return {
       description: simpleMap[actionName].description || "",
@@ -184,8 +183,6 @@ export function buildUsageExample(domainName, actionName) {
   if (domainName === "Workspace" && actionName === "shunx_act") return 'await zulvako.Workspace.shunx_act({ do: "click_text", text: "OK" })';
   if (domainName === "Workspace" && actionName === "shunx_service") return 'await zulvako.Workspace.shunx_service({ mode: "status" })';
   if (domainName === "Workspace" && actionName === "pulse_record") return 'await desktop.record({ op: "start" })';
-  if (domainName === "Video" && actionName === "direct_video") return 'await video.direct({ style: "editorial-explainer", preview: true, scenes: [...] })';
-  if (domainName === "Video" && actionName === "video_run") return 'await video.run("return await video.direct(...)")';
   if (domainName === "System" && actionName === "get_telemetry") return 'await zulvako.System.get_telemetry({})';
   if (actionName.startsWith(`${domainName}.`)) {
     const inner = actionName.slice(domainName.length + 1);
@@ -236,9 +233,6 @@ export function buildActionDtsLine(plusKernel, domainName, actionName) {
 
   const simpleMap = SIMPLE_ACTIONS[domainName];
   if (simpleMap && simpleMap[actionName]) {
-    if (domainName === "Video" && actionName === "direct_video") {
-      return `/** Compila TimelineProjectV7 -> Remotion 1080p60/preview + TTS word-sync + Auto-Foley + -14 LUFS + 11 primitivas (incl. code_diff, diagram_flow, receipt_scroll, subtitle_burner) */\ndirect_video(args: { style?: 'editorial-explainer'|'kinetic-short'|'dev-screencast-pro'|'documentary-clean'|'product-showcase'; preview?: boolean; no_cache?: boolean; contact_sheet?: boolean; output_path?: string; markers?: Record<string, number>; srt_path?: string; audio?: { voice_path?: string; voice_script?: string | { text: string; provider?: 'auto'|'sapi'|'edge-tts'|'mock'; voice?: string; rate?: number; marker_words?: Record<string, string> }; subtitles?: boolean; music_mood?: string; auto_foley?: boolean; target_lufs?: number }; scenes: Array<{ id?: string; type?: 'chapter_card'|'wireframe_app'|'odometer_counter'|'waffle_chart'|'bar_chart'|'callout_chip'|'stamp_badge'|'cutaway_frame'|'code_diff'|'diagram_flow'|'receipt_scroll'|'subtitle_burner'; duration_sec: number; chapter_card?: { number: string; title: string; subtitle?: string }; camera_keyframes?: Array<{ at_sec: number; zoom?: number; x?: number; y?: number }>; elements?: Array<{ kind: 'chapter_card'|'wireframe_app'|'odometer'|'waffle_chart'|'bar_chart'|'callout_chip'|'stamp'|'cutaway_frame'|'code_diff'|'diagram_flow'|'receipt_scroll'|'subtitle_burner'|'svg'|'screencast'; at_sec?: number; at_marker?: string; dur_sec?: number; sfx?: string; x?: number; y?: number; props?: Record<string, unknown> }> }> }): Promise<Envelope>;`;
-    }
     return `/** ${simpleMap[actionName].description.slice(0, 120)} */\n${safeIdent(actionName)}(args?: Record<string, unknown>): Promise<Envelope>;`;
   }
 

@@ -4,14 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { registerBlenderDomains } from "../studio/src/domains/blender-domains.mjs";
 import { registerCoreDomains } from "../studio/src/domains/core-domains.mjs";
 import { registerWorldDomains } from "../studio/src/domains/world-domains.mjs";
-import {
-  normalizeObjectsList,
-  safeFiniteVec3,
-  sanitizeCollisionFidelity,
-} from "../studio/src/domains/blender/blender-helpers.mjs";
 import { PlusKernel } from "../src/plus/plus-kernel.mjs";
 
 const __testsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -28,14 +22,6 @@ function collectDomains(registerFn) {
 }
 
 test("Studio Domains Barrels: preservan catálogo exacto de subdominios y acciones (0 perdidas)", () => {
-  const blenderMap = collectDomains(registerBlenderDomains);
-  assert.deepEqual([...blenderMap.keys()], ["Blender", "BlenderStudio", "Pipeline", "BlenderHD", "BlenderEngine"]);
-  assert.equal(Object.keys(blenderMap.get("Blender").operations).length, 38);
-  assert.equal(Object.keys(blenderMap.get("BlenderStudio").operations).length, 21);
-  assert.equal(Object.keys(blenderMap.get("Pipeline").operations).length, 12);
-  assert.equal(Object.keys(blenderMap.get("BlenderHD").operations).length, 17);
-  assert.equal(Object.keys(blenderMap.get("BlenderEngine").operations).length, 34);
-
   const coreMap = collectDomains(registerCoreDomains);
   assert.deepEqual([...coreMap.keys()], ["Studio", "Instances", "Properties", "Scripts", "Luau"]);
   assert.equal(Object.keys(coreMap.get("Studio").operations).length, 36);
@@ -56,23 +42,8 @@ test("Studio Domains Barrels: preservan catálogo exacto de subdominios y accion
   assert.equal(Object.keys(worldMap.get("Playtest").operations).length, 26);
 });
 
-test("Studio Domains Bugfixes: anti-inyección Luau, validación de rutas/URLs/IDs y vectores seguros", async () => {
-  // 1. Luau CollisionFidelity whitelist blocks injection
-  assert.equal(sanitizeCollisionFidelity("PreciseConvexDecomposition"), "PreciseConvexDecomposition");
-  assert.equal(sanitizeCollisionFidelity("Hull; evil()"), "Hull");
-  assert.deepEqual(safeFiniteVec3(["bad", 5, Infinity], [0, 0, 0]), [0, 5, 0]);
-  assert.deepEqual(normalizeObjectsList("Cube"), ["Cube"]);
-
-  const blenderMap = collectDomains(registerBlenderDomains);
+test("Studio Domains Bugfixes: validación de rutas/URLs/IDs", async () => {
   const coreMap = collectDomains(registerCoreDomains);
-
-  // 2. execute_python_file & open_place_file reject directories cleanly
-  const dirRes = await blenderMap.get("Blender").operations.execute_python_file.local({
-    blender: {},
-    args: { filePath: ROOT_DIR },
-  });
-  assert.equal(dirRes.ok, false);
-  assert.match(dirRes.error, /no encontrado/i);
 
   const placeDirRes = await coreMap.get("Studio").operations.open_place_file.local({
     nativeStudio: {},
@@ -107,14 +78,10 @@ test("Studio Domains Bugfixes: anti-inyección Luau, validación de rutas/URLs/I
   }
 });
 
-test("Studio Domains .d.ts Search: indexa acciones de Blender y RobloxStudio normalmente", async () => {
+test("Studio Domains .d.ts Search: indexa acciones de RobloxStudio normalmente", async () => {
   const kernel = new PlusKernel({ rootDir: ROOT_DIR });
   try {
     await kernel.init({ lazyRobloxBridge: true, loadPlugins: false });
-
-    const sBlender = await kernel.execute("search", { query: "Blender optimize_for_roblox" });
-    assert.equal(sBlender.ok, true);
-    assert.ok(sBlender.data.dts.includes("optimize_for_roblox"));
 
     const sRoblox = await kernel.execute("search", { query: "RobloxStudio generate_hills" });
     assert.equal(sRoblox.ok, true);
