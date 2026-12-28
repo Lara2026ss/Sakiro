@@ -72,9 +72,9 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
         data: {
           product: meta.productName,
           version: meta.version,
-          local_mode: process.env.SAKIRO_TOOL_MODE || "full",
-          remote_mode: process.env.SAKIRO_REMOTE_TOOL_MODE || "full",
-          domains_match_local_and_remote: (process.env.SAKIRO_TOOL_MODE || "full") === (process.env.SAKIRO_REMOTE_TOOL_MODE || "full"),
+          local_mode: process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full",
+          remote_mode: process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "full",
+          domains_match_local_and_remote: (process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full") === (process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "full"),
           total_domains: domains.length,
           total_actions: domains.reduce((acc, d) => acc + d.total_actions, 0),
           devtools_pro: true,
@@ -96,8 +96,8 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
       data: {
         product: meta.productName,
         version: meta.version,
-        local_tool_mode: process.env.SAKIRO_TOOL_MODE || "full",
-        remote_tool_mode_default: "compact",
+        local_tool_mode: process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full",
+        remote_tool_mode_default: process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "full",
         cloudflare_tools: [...CLOUDFLARE_TOOL_NAMES],
         compact_tools: [...COMPACT_TOOL_NAMES],
         full_domains: allSpecs.filter((d) => !d.isPlugin).map((d) => d.name),
@@ -245,13 +245,13 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
       const safeName = /^[A-Za-z]/.test(rawName) ? rawName : `Plugin${rawName}`;
       const slug = safeName.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
       const template = `/**
- * Zulvako User Plugin — ${safeName}
- * Drop this .mjs file into ZULVAKO_PLUGINS_DIR or ~/.zulvako/plugins and run Guide.plugins({ op: "reload" }).
+ * Sakiro User Plugin — ${safeName}
+ * Drop this .mjs file into SAKIRO_PLUGINS_DIR or ~/.sakiro/plugins and run Guide.plugins({ op: "reload" }).
  */
 export default {
   name: "${safeName}",
   version: "1.0.0",
-  description: "Plugin personalizado ${safeName} para Zulvako.",
+  description: "Plugin personalizado ${safeName} para Sakiro.",
   actions: {
     hello: {
       description: "Acción de ejemplo con validación de parámetros.",

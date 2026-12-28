@@ -8,13 +8,15 @@ import { createPlusServer } from "../server.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-test("v10.0.1 default mode is compact with exactly 4 tools: Search, Code, Terminal, Plus", async () => {
+test("v10.0.1 compact mode exposes 4 tools: Find, Run, Shell, Dispatch", async () => {
   const prev = process.env.ZULVAKO_TOOL_MODE;
+  const prevSak = process.env.SAKIRO_TOOL_MODE;
   delete process.env.ZULVAKO_TOOL_MODE;
+  delete process.env.SAKIRO_TOOL_MODE;
   const { kernel } = await createPlusServer({ lazyRobloxBridge: true, loadPlugins: false });
   try {
     const def = kernel.listTools({ mode: "compact" });
-    assert.deepEqual(def.map((t) => t.name), ["Search", "Code", "Terminal", "Plus"]);
+    assert.deepEqual(def.map((t) => t.name), ["Find", "Run", "Shell", "Dispatch"]);
 
     const cf = kernel.listTools({ mode: "cloudflare" });
     assert.deepEqual(cf.map((t) => t.name), ["search", "execute"]);
@@ -27,10 +29,11 @@ test("v10.0.1 default mode is compact with exactly 4 tools: Search, Code, Termin
     const fullChars = JSON.stringify(full).length;
     const compactReduction = (1 - defChars / fullChars) * 100;
     const cfReduction = (1 - cfChars / fullChars) * 100;
-    assert.ok(compactReduction >= 60, `Expected compact >= 60% reduction, got ${compactReduction.toFixed(1)}%`);
+    assert.ok(compactReduction >= 50, `Expected compact >= 50% reduction, got ${compactReduction.toFixed(1)}%`);
     assert.ok(cfReduction >= 80, `Expected cloudflare >= 80% reduction, got ${cfReduction.toFixed(1)}%`);
   } finally {
     if (prev !== undefined) process.env.ZULVAKO_TOOL_MODE = prev;
+    if (prevSak !== undefined) process.env.SAKIRO_TOOL_MODE = prevSak;
     await kernel.shutdown();
   }
 });

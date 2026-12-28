@@ -39,7 +39,7 @@ export const RECIPES = {
         action: "run",
         args: {
           compact: true,
-          code: "const [vitals, git, windows] = await parallel([() => sys.telemetry(), () => sh('git status --short'), () => velo.windows()]); return { vitals, git, windows: windows?.length || 0 };",
+          code: "const [vitals, git, windows] = await parallel([() => sys.telemetry(), () => sh('git status --short'), () => velo.windows()]); return { vitals, git, windows: windows?.windows?.length ?? windows?.data?.windows?.length ?? (Array.isArray(windows) ? windows.length : 0) };",
         },
       },
     ],

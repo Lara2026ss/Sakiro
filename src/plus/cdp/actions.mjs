@@ -40,15 +40,20 @@ export async function cdpStatus(params = {}, ctx = {}) {
       tabs_count: pages.length,
       tabs: pages.map(({ id, title, url }) => ({ id, title, url })),
     };
-  } catch {
+  } catch (err) {
+    const msg = String(err?.message || "");
+    const http404 = msg.includes("CDP HTTP 404");
     return {
       ok: true,
       running: false,
       host,
       port,
+      ...(http404 ? { port_listening_http_404: true } : {}),
       tabs_count: 0,
       tabs: [],
-      hint: `CDP no activo en ${host}:${port}. Usa browser.launch({ browser: "chrome" }) para abrir Chrome con depuración remota, o desktop.see() / pulse() para ver y controlar ventanas existentes.`,
+      hint: http404
+        ? `El puerto ${host}:${port} está abierto pero rechazó /json/version con HTTP 404 (Chrome endurecido sin --user-data-dir aislado). Lanza una instancia aislada en otro puerto, ej: browser.launch({ browser: "chrome", port: ${port + 1} }).`
+        : `CDP no activo en ${host}:${port}. Usa browser.launch({ browser: "chrome" }) para abrir Chrome con depuración remota, o velo.understand() para controlar ventanas existentes.`,
     };
   }
 }

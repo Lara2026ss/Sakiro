@@ -181,21 +181,21 @@ export function getActionMeta(plusKernel, domainName, actionName) {
 }
 
 export function buildUsageExample(domainName, actionName) {
-  if (domainName === "Terminal" && actionName === "run") return 'await sh("git status --short")';
-  if (domainName === "Terminal" && actionName === "git_inspect") return 'await zulvako.Terminal.git_inspect({ repo_path: "." })';
-  if (domainName === "Workspace" && (actionName === "velo_run" || actionName === "shunx_run")) return 'await pulse([{ verb: "attach", window_title: "Bloc" }, { verb: "read" }])';
-  if (domainName === "Workspace" && (actionName === "velo_see" || actionName === "shunx_see")) return 'await shunx.windows()';
-  if (domainName === "Workspace" && actionName === "shunx_act") return 'await zulvako.Workspace.shunx_act({ do: "click_text", text: "OK" })';
-  if (domainName === "Workspace" && actionName === "shunx_service") return 'await zulvako.Workspace.shunx_service({ mode: "status" })';
-  if (domainName === "Workspace" && actionName === "velo_record") return 'await desktop.record({ op: "start" })';
-  if (domainName === "System" && actionName === "get_telemetry") return 'await zulvako.System.get_telemetry({})';
+  if ((domainName === "Shell" || domainName === "Terminal") && (actionName === "exec" || actionName === "run")) return 'await sh("git status --short")';
+  if ((domainName === "Shell" || domainName === "Terminal") && (actionName === "git" || actionName === "git_inspect")) return 'await sakiro.Shell.git({ repo_path: "." })';
+  if (domainName === "Workspace" && actionName === "velo_run") return 'await velo.run([{ verb: "attach", window_title: "Bloc" }, { verb: "read" }])';
+  if (domainName === "Workspace" && actionName === "velo_see") return 'await velo.windows()';
+  if (domainName === "Workspace" && actionName === "velo_act") return 'await sakiro.Workspace.velo_act({ do: "click_text", text: "OK" })';
+  if (domainName === "Workspace" && actionName === "velo_service") return 'await sakiro.Workspace.velo_service({ mode: "status" })';
+  if (domainName === "Workspace" && actionName === "velo_record") return 'await velo.record({ op: "start" })';
+  if ((domainName === "Machine" || domainName === "System") && (actionName === "vitals" || actionName === "get_telemetry")) return 'await sys.telemetry()';
   if (actionName.startsWith(`${domainName}.`)) {
     const inner = actionName.slice(domainName.length + 1);
     const innerAccess = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(inner) ? `.${inner}` : `[${JSON.stringify(inner)}]`;
-    return `await zulvako.${domainName}${innerAccess}({})`;
+    return `await sakiro.${domainName}${innerAccess}({})`;
   }
   const access = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(actionName) ? `.${actionName}` : `[${JSON.stringify(actionName)}]`;
-  return `await zulvako.${domainName}${access}({})`;
+  return `await sakiro.${domainName}${access}({})`;
 }
 
 export function buildActionDtsLine(plusKernel, domainName, actionName) {

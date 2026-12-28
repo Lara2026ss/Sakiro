@@ -209,7 +209,7 @@ export function searchCatalogDts(plusKernel, query = "", optionsOrLimit = 25) {
   const matches = top.map(({ entry, score }) => ({
     domain: entry.domain,
     action: entry.action,
-    call: entry.action.startsWith(`${entry.domain}.`) ? `zulvako.${entry.action}` : `${entry.domain}.${entry.action}`,
+    call: entry.action.startsWith(`${entry.domain}.`) ? `sakiro.${entry.action}` : `${entry.domain}.${entry.action}`,
     kind: entry.kind,
     score,
     description: entry.description,
@@ -219,7 +219,7 @@ export function searchCatalogDts(plusKernel, query = "", optionsOrLimit = 25) {
   let dts = "";
   let dtsTruncated = false;
   if (includeDts) {
-    const lines = ["// Runtime execute(): sh(), pulse(), desktop.*, video.*, files.*, help(), snippets.*, debug.*, zulvako.<Domain>.<action>(args)"];
+    const lines = ["// Runtime execute(): sh(), velo.*, desktop.*, files.*, docs.*, browser.*, sys.*, help(), snippets.*, debug.*, sakiro.<Domain>.<action>(args)"];
     let chars = lines[0].length;
     const dtsCap = opts.dts_limit ? Number(opts.dts_limit) : (maxChars <= 3600 ? 4 : 8);
     for (const { entry } of top.slice(0, dtsCap)) {
@@ -262,7 +262,7 @@ export function describeTargetsDts(plusKernel, targetInput, { maxChars = 6000 } 
     : [String(targetInput || "").trim()].filter(Boolean);
 
   if (targets.length === 0) {
-    return { ok: false, error: "Proporciona 'target' (ej. 'Workspace', 'Workspace.pulse_run' o ['Video.video_run', 'Terminal.run'])." };
+    return { ok: false, error: "Proporciona 'target' (ej. 'Workspace', 'Workspace.velo_run' o ['Shell.exec', 'Machine.vitals'])." };
   }
 
   const blocks = [];
@@ -283,7 +283,7 @@ export function describeTargetsDts(plusKernel, targetInput, { maxChars = 6000 } 
           .map((l) => `  ${l.replace(/\n/g, "\n  ")}`);
         const subs = [...spec.hostDomains, ...spec.studioSubdomains];
         const block = [
-          `declare namespace zulvako.${spec.name} {`,
+          `declare namespace sakiro.${spec.name} {`,
           `  // Total actions: ${all.length} | Subdomains: ${subs.join(", ") || "none"}`,
           ...lines,
           all.length > previewActions.length
@@ -325,7 +325,7 @@ export function describeTargetsDts(plusKernel, targetInput, { maxChars = 6000 } 
       const actName = rawTarget.slice(dotIdx + 1);
       const line = buildActionDtsLine(plusKernel, domName, actName);
       const block = line
-        ? `declare namespace zulvako.${domName} {\n  ${line.replace(/\n/g, "\n  ")}\n}`
+        ? `declare namespace sakiro.${domName} {\n  ${line.replace(/\n/g, "\n  ")}\n}`
         : `// Action '${actName}' not found in '${domName}'.`;
       if (totalChars + block.length > cap && blocks.length > 0) {
         truncated = true;
@@ -346,8 +346,15 @@ export function describeTargetsDts(plusKernel, targetInput, { maxChars = 6000 } 
 }
 
 const KNOWN_REQUIRED_ALIASES = {
+  "Workspace.file_read": [["path", "file_path", "file"]],
+  "Workspace.file_write": [["path", "file_path", "file"]],
   "Workspace.quick_read": [["path", "file_path", "file"]],
   "Workspace.quick_write": [["path", "file_path", "file"]],
+  "Shell.exec": [["command", "cmd", "script"]],
+  "Shell.bg": [["command", "cmd"]],
+  "Shell.stop": [["job_id", "id"]],
+  "Shell.pipeline": [["steps"]],
+  "Runner.run": [["code", "script"]],
   "Terminal.run": [["command", "cmd", "script"]],
   "Terminal.run_bg": [["command", "cmd"]],
   "Terminal.job_stop": [["job_id", "id"]],

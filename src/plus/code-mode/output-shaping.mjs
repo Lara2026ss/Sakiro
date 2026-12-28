@@ -11,16 +11,16 @@ export function appendSandboxHint(rawMsg) {
     return `${s} — usa \`await sleep(ms)\` (helper seguro del sandbox, sin PowerShell).`;
   }
   if (/fetch is not defined/.test(s)) {
-    return `${s} — usa \`zulvako.Web.*\` o \`browser.*\` dentro del sandbox.`;
+    return `${s} — usa \`sakiro.Browser.*\` o \`browser.*\` dentro del sandbox.`;
   }
   if (/require is not defined/.test(s)) {
-    return `${s} — no hay require() en el sandbox; usa \`files.*\`, \`sh()\`, \`desktop.*\`, \`browser.*\` o \`zulvako.<Dominio>.<accion>()\`.`;
+    return `${s} — no hay require() en el sandbox; usa \`files.*\`, \`sh()\`, \`velo.*\`, \`browser.*\` o \`sakiro.<Dominio>.<accion>()\`.`;
   }
   if (/\bfs is not defined/.test(s)) {
     return `${s} — usa \`files.read/write/list/exists/readLines/patch/editLines/insertLines/deleteLines/diff/grep\`.`;
   }
   if (/\b(process|child_process) is not defined/.test(s)) {
-    return `${s} — usa \`sh("comando")\` o \`zulvako.System.*\`.`;
+    return `${s} — usa \`sh("comando")\` o \`sakiro.Machine.*\`.`;
   }
   return s;
 }

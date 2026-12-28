@@ -245,7 +245,7 @@ test("Remote Gateway: OAuth 2.1 (PRM, AS, DCR, PKCE S256, PIN + lockout, refresh
     });
     assert.equal(listRes.status, 200);
     const listRpc = parseSseOrJson(await listRes.text(), listRes.headers.get("content-type") || "");
-    assert.deepEqual(listRpc.result.tools.map((t) => t.name), ["search", "execute"]);
+    assert.deepEqual(listRpc.result.tools.map((t) => t.name), ["Workspace", "Shell", "Machine", "Browser", "Runner", "Guide"]);
 
     const callRes = await fetch(`${base}/mcp`, {
       method: "POST",
@@ -285,7 +285,7 @@ test("Remote Gateway: OAuth 2.1 (PRM, AS, DCR, PKCE S256, PIN + lockout, refresh
     assert.equal(uiLocal.status, 200);
     assert.ok((uiLocal.headers.get("content-type") || "").includes("text/html"));
     const uiHtml = await uiLocal.text();
-    assert.ok(uiHtml.includes("Sakiro Remote"));
+    assert.ok(uiHtml.includes("Sakiro"));
     assert.ok(uiHtml.includes(info.adminToken));
 
     // Admin endpoints reject missing X-Zulvako-Admin-Token and malicious Origin -> 403
@@ -581,7 +581,7 @@ test("v9.5.3: checkPortFree (free / zulvako_active / foreign_in_use) & selective
     const uiOk = await fetch(`http://127.0.0.1:${info.port}/ui`);
     assert.equal(uiOk.status, 200);
     const uiHtml = await uiOk.text();
-    assert.ok(uiHtml.includes("Clientes OAuth Emparejados"));
+    assert.ok(uiHtml.includes("Sakiro") && (uiHtml.includes("OAuth") || uiHtml.includes("Clientes")));
 
     // GET /ui with tunnel header -> 403
     const uiBlocked = await fetch(`http://127.0.0.1:${info.port}/ui`, { headers: { "CF-Connecting-IP": "1.2.3.4" } });

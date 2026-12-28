@@ -360,16 +360,16 @@ export const VM_PREFIX_PART2 = `
       },
     };
     const web = {
-      testConnection: (opts = {}) => invoke("zulvako", "Web", "test_connection", typeof opts === "string" ? { url: opts } : (opts || {})),
-      httpGet: (url, opts = {}) => invoke("zulvako", "Web", "http_request", { url: String(url || ""), method: "GET", ...(opts || {}) }),
-      fetch: (url, opts = {}) => invoke("zulvako", "Web", "http_request", { url: String(url || ""), ...(opts || {}) }),
-      dnsResolve: (host) => invoke("zulvako", "Web", "dns_resolve", { domain: String(host || "") }),
+      testConnection: (opts = {}) => invoke("zulvako", "Browser", "test_connection", typeof opts === "string" ? { url: opts } : (opts || {})),
+      httpGet: (url, opts = {}) => invoke("zulvako", "Browser", "http_request", { url: String(url || ""), method: "GET", ...(opts || {}) }),
+      fetch: (url, opts = {}) => invoke("zulvako", "Browser", "http_request", { url: String(url || ""), ...(opts || {}) }),
+      dnsResolve: (host) => invoke("zulvako", "Browser", "dns_resolve", { domain: String(host || "") }),
     };
     const sys = {
-      telemetry: () => invoke("zulvako", "System", "get_telemetry", {}),
-      processes: (opts = {}) => invoke("zulvako", "System", "list_processes", opts || {}),
-      clipboard: () => invoke("zulvako", "System", "get_clipboard", {}),
-      env: () => invoke("zulvako", "System", "get_environment_info", {}),
+      telemetry: () => invoke("zulvako", "Machine", "get_telemetry", {}),
+      processes: (opts = {}) => invoke("zulvako", "Machine", "list_processes", opts || {}),
+      clipboard: () => invoke("zulvako", "Machine", "get_clipboard", {}),
+      env: () => invoke("zulvako", "Machine", "get_environment_info", {}),
       lastErrors: (opts = {}) => invoke("shortcut", "debug.diagnostics", "", { only_errors: true, ...(opts || {}) }),
       services: async (opts = {}) => {
         const filter = typeof opts === "string" ? opts : (opts && (opts.filter || opts.name) || "");
@@ -377,7 +377,7 @@ export const VM_PREFIX_PART2 = `
         const psCmd = safeFilter
           ? "Get-Service | Where-Object { $_.Name -like '*" + safeFilter + "*' -or $_.DisplayName -like '*" + safeFilter + "*' } | Select-Object -First 60 Name,DisplayName,@{n='Status';e={$_.Status.ToString()}} | ConvertTo-Json -Compress"
           : "Get-Service | Select-Object -First 60 Name,DisplayName,@{n='Status';e={$_.Status.ToString()}} | ConvertTo-Json -Compress";
-        const ps = await invoke("zulvako", "Terminal", "run_powershell", { command: psCmd });
+        const ps = await invoke("zulvako", "Shell", "run_powershell", { command: psCmd });
         const raw = (ps && ps.data && ps.data.stdout) || (ps && ps.stdout) || "";
         try {
           const parsed = JSON.parse(raw);

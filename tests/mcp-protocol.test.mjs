@@ -14,21 +14,21 @@ import { saveSnippet } from "../src/plus/snippet-store.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-test("MCP Tool Modes: compact default (4 tools: Search, Code, Terminal, Plus), cloudflare (2, >=90% smaller) and full (9)", async () => {
+test("MCP Tool Modes: full default (6 domains), compact (4: Find, Run, Shell, Dispatch) and cloudflare (2, >=80% smaller)", async () => {
   const { kernel } = await createPlusServer({ lazyRobloxBridge: true });
   try {
     const defTools = kernel.listTools();
-    assert.deepEqual(defTools.map((t) => t.name).sort(), ["execute", "search"]);
+    assert.deepEqual(defTools.map((t) => t.name).sort(), ["Browser", "Guide", "Machine", "Runner", "Shell", "Workspace"]);
 
     const cloudflare = kernel.listTools({ mode: "cloudflare" });
     assert.deepEqual(cloudflare.map((t) => t.name), ["search", "execute"]);
 
     const compact = kernel.listTools({ mode: "compact" });
-    assert.deepEqual(compact.map((t) => t.name), ["Search", "Code", "Terminal", "Plus"]);
+    assert.deepEqual(compact.map((t) => t.name), ["Find", "Run", "Shell", "Dispatch"]);
 
     const full = kernel.listTools({ mode: "full" });
     assert.deepEqual(full.map((t) => t.name), [
-      "Workspace", "Terminal", "System", "Web", "Code", "Guide",
+      "Workspace", "Shell", "Machine", "Browser", "Runner", "Guide",
     ]);
 
     const cfChars = JSON.stringify(cloudflare).length;
@@ -53,13 +53,13 @@ test("Guide, Workspace quick_read, Terminal and Web routing work cleanly", async
     assert.equal(exPulse.ok, true);
     assert.equal(exPulse.data.engine, "pulse-x");
 
-    const la = await kernel.execute("Guide", { action: "list_actions", domain: "Terminal" });
+    const la = await kernel.execute("Guide", { action: "list_actions", domain: "Shell" });
     assert.equal(la.ok, true);
-    assert.ok(la.data.simple_actions.includes("run"));
+    assert.ok(la.data.simple_actions.includes("exec"));
 
     const pkg = await kernel.execute("Workspace", { action: "quick_read", path: path.join(ROOT, "package.json") });
     assert.equal(pkg.ok, true);
-    assert.ok(JSON.stringify(pkg.data).includes("zulvako"));
+    assert.ok(JSON.stringify(pkg.data).includes("sakiro"));
 
     const termDry = await kernel.execute("Terminal", { action: "run", command: "Write-Output 'ok'", dry_run: true });
     assert.equal(termDry.ok, true);

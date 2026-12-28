@@ -179,13 +179,13 @@ test("Code Mode v7.4: ephemeral RAM sessions (state.*), realm barrier, TTL/quota
 
     // Pre-validation against .d.ts returns structured error with exact .d.ts signature
     const preVal = await kernel.execute("execute", {
-      code: `return await zulvako.Workspace.quick_read({});`,
+      code: `return await zulvako.Workspace.file_read({});`,
     });
     assert.equal(preVal.ok, true);
     assert.equal(preVal.data.result.ok, false);
     assert.equal(preVal.data.result.error.code, "INVALID_ARGUMENT");
     assert.ok(preVal.data.result.error.missing_fields.includes("path"));
-    assert.ok(preVal.data.result.error.dts.includes("quick_read"));
+    assert.ok(preVal.data.result.error.dts.includes("file_read"));
   } finally {
     await kernel.shutdown();
   }
@@ -265,7 +265,7 @@ test("Code Mode fast parallel + surgical files.{insertLines,deleteLines,diff} + 
 
     const fetchHint = await kernel.execute("Code", { action: "execute", code: "await fetch('https://example.com');" });
     assert.equal(fetchHint.ok, false);
-    assert.ok(String(fetchHint.error.message).includes("zulvako.Web"));
+    assert.ok(String(fetchHint.error.message).includes("sakiro.Browser"));
 
     const reqHint = await kernel.execute("Code", { action: "execute", code: "require('fs');" });
     assert.equal(reqHint.ok, false);

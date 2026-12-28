@@ -205,7 +205,8 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
 
     const execPromise = (async () => {
       if (kind === "zulvako" || kind === "plugin") {
-        const domainName = String(arg1 || "");
+        const rawDomainName = String(arg1 || "");
+        const domainName = kind === "plugin" ? rawDomainName : (plusKernel.resolveDomainName?.(rawDomainName) || rawDomainName);
         const actionName = String(arg2 || "");
         const spec = plusKernel.domains.get(domainName);
         if (!spec || (kind === "plugin" && !spec.isPlugin)) {
@@ -409,15 +410,17 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
         const name = String(arg1 || "");
         let res;
         if (name === "sh") {
-          res = await plusKernel.execute("Terminal", { action: "run", ...parsedArgs }, execCtx);
+          res = await plusKernel.execute("Shell", { action: "exec", ...parsedArgs }, execCtx);
         } else if (name === "sh.exec") {
-          res = await plusKernel.execute("Terminal", { action: "exec_file", args: { ...parsedArgs, argv: Array.isArray(parsedArgs.args) ? parsedArgs.args : [] } }, execCtx);
+          const { argv, args: rawArgs, ...restExec } = parsedArgs || {};
+          const finalArgs = Array.isArray(rawArgs) ? rawArgs : (Array.isArray(argv) ? argv : []);
+          res = await plusKernel.execute("Shell", { action: "exec_file", args: { ...restExec, args: finalArgs } }, execCtx);
         } else if (name === "sh.bg") {
           const jm = plusKernel.jobManager;
           if (!jm) throw new Error("JobManager no disponible.");
           res = jm.start(
             async ({ signal, log }) => {
-              const out = await plusKernel.execute("Terminal", { action: "run", ...parsedArgs }, { ...execCtx, signal });
+              const out = await plusKernel.execute("Shell", { action: "exec", ...parsedArgs }, { ...execCtx, signal });
               const d = out?.data || out || {};
               const stdoutLines = String(d.stdout || "").split(/\r?\n/).filter((l) => l.length > 0);
               for (const ln of stdoutLines.slice(-150)) log(ln);
@@ -428,17 +431,17 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
               }
               return out;
             },
-            { label: `sh.bg: ${String(parsedArgs.command || "").slice(0, 48)}`, domain: "Terminal", action: "run" }
+            { label: `sh.bg: ${String(parsedArgs.command || "").slice(0, 48)}`, domain: "Shell", action: "exec" }
           );
         } else if (name === "sh.pipeline") {
-          res = await plusKernel.execute("Terminal", { action: "run_pipeline", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Shell", { action: "pipeline", args: parsedArgs }, execCtx);
         } else if (name === "sh.closeSession") {
-          res = await plusKernel.execute("Terminal", { action: "close_session", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Shell", { action: "close_session", args: parsedArgs }, execCtx);
         } else if (name === "workspace.bootstrap") {
           res = await plusKernel._runWithSecurity("Workspace", "bootstrap", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () =>
             workspaceBootstrap(parsedArgs.path, parsedArgs, {
               getPulseStatus: async () => (await plusKernel.execute("Workspace", { action: "velo_service", args: { mode: "status", auto_start: false } }, execCtx))?.data,
-              getCdpStatus: async () => (await plusKernel.execute("Web", { action: "cdp_status", args: {} }, execCtx))?.data,
+              getCdpStatus: async () => (await plusKernel.execute("Browser", { action: "status", args: {} }, execCtx))?.data,
             }), execCtx);
         } else if (name === "files.readBatch") {
           res = await plusKernel._runWithSecurity("Workspace", "files_read_batch", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () =>

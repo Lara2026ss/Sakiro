@@ -352,8 +352,8 @@ export function createZulvakoMcpServer(kernel, options = {}) {
       const fullChars = JSON.stringify(fullList).length;
       const html = renderSakiroMcpAppHtml({
         version: PLUS_VERSION,
-        localMode: process.env.SAKIRO_TOOL_MODE || "full",
-        remoteMode: process.env.SAKIRO_REMOTE_TOOL_MODE || "compact",
+        localMode: process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full",
+        remoteMode: process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "full",
         compactTools: compactList.map((t) => ({ name: t.name, description: t.description })),
         fullDomains: [...kernel.domains.values()].map((s) => ({
           name: s.name,
