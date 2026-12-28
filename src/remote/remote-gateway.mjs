@@ -18,6 +18,7 @@ import { OAuthBodyError, createOAuthRouter, readBoundedBody } from "./oauth-rout
 import { getRemotePolicy, isTunneledRequest } from "./remote-policy.mjs";
 import { readRecentAuditEvents, renderLocalDashboardHtml } from "./local-dashboard.mjs";
 import { LiveStreamAuthManager, handleLiveStreamRequest } from "./live-stream-routes.mjs";
+import { ExternalMcpBridge } from "./external-mcp-bridge.mjs";
 import { applyVeloConfigLive, loadVeloConfig } from "../plus/velo-domain.mjs";
 import { getDiagnostics } from "../plus/diagnostics.mjs";
 import { VERSION } from "../../host/src/version.mjs";
@@ -58,6 +59,12 @@ export class RemoteGateway {
     this.sessions = new Map(); // sessionId -> { transport, server, lastUsedAt }
     this.adminToken = crypto.randomBytes(32).toString("hex");
     this.streamAuth = new LiveStreamAuthManager({ enabled: options.liveStreamEnabled ?? null });
+    this.externalBridge =
+      options.externalBridge !== undefined
+        ? options.externalBridge
+        : options.enableExternalBridges === false || process.env.SAKIRO_REMOTE_EXTERNAL_MCPS === "0"
+          ? null
+          : new ExternalMcpBridge({ onLog: this.onLog });
     this.server = null;
     this._sweepTimer = null;
     this.startedAt = Date.now();
@@ -176,6 +183,7 @@ export class RemoteGateway {
     this.streamAuth?.closeAllStreams();
     this.streamAuth?.revokeAll();
     this.agentRegistry?.destroy?.();
+    await this.externalBridge?.closeAll().catch(() => {});
     for (const [, entry] of this.sessions.entries()) {
       try { await entry.transport.close(); } catch {}
       try { await entry.server.close(); } catch {}

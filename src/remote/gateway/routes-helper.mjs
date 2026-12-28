@@ -73,6 +73,7 @@ export function buildAdminStatus(gw) {
       capabilities: {
         pulseX: Boolean(gw.pulseXAlive),
         cdp: true,
+        ...(gw.externalBridge ? { externalMcps: gw.externalBridge.getAllStatus() } : {}),
       },
       stats: {
         callsTotal: gw.stats.callsTotal,
@@ -235,6 +236,7 @@ export async function handleMcpRoute(gw, req, res) {
             isRemote: true,
             source: reqSource,
             agentRegistry: gw.agentRegistry,
+            externalBridge: gw.externalBridge || null,
             toolMode: gw.toolMode || "full",
             remotePolicy: () => gw.remotePolicy,
             isPaused: () => gw.paused,

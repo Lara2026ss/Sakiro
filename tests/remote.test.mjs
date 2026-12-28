@@ -245,7 +245,7 @@ test("Remote Gateway: OAuth 2.1 (PRM, AS, DCR, PKCE S256, PIN + lockout, refresh
     });
     assert.equal(listRes.status, 200);
     const listRpc = parseSseOrJson(await listRes.text(), listRes.headers.get("content-type") || "");
-    assert.deepEqual(listRpc.result.tools.map((t) => t.name), ["Workspace", "Shell", "Machine", "Browser", "Runner", "Guide"]);
+    assert.deepEqual(listRpc.result.tools.map((t) => t.name), ["Workspace", "Shell", "Machine", "Browser", "Runner", "Guide", "RobloxStudio", "Blender"]);
 
     const callRes = await fetch(`${base}/mcp`, {
       method: "POST",

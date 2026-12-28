@@ -123,6 +123,7 @@ export function createZulvakoMcpServer(kernel, options = {}) {
   const envRemoteToolMode = process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || undefined;
   const toolMode = options.toolMode || (isRemote ? envRemoteToolMode || "full" : envToolMode || "full");
   const agentRegistry = options.agentRegistry || new AgentRegistry();
+  const externalBridge = options.externalBridge || null;
   const getRemotePolicy = typeof options.remotePolicy === "function" ? options.remotePolicy : () => options.remotePolicy || null;
   const isPaused = typeof options.isPaused === "function" ? options.isPaused : () => Boolean(options.isPaused);
   const getDefaultSessionId =
@@ -145,11 +146,22 @@ export function createZulvakoMcpServer(kernel, options = {}) {
   kernel.jobManager?.setLogger(emitLog);
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: kernel.listTools(toolMode ? { mode: toolMode } : {}) };
+    const baseTools = kernel.listTools(toolMode ? { mode: toolMode } : {});
+    if (isRemote && externalBridge) {
+      return { tools: [...baseTools, ...externalBridge.getToolDefinitions()] };
+    }
+    return { tools: baseTools };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
+    if (externalBridge && externalBridge.isBridgeTool(name)) {
+      return externalBridge.callTool(name, args || {}, {
+        remotePolicy: getRemotePolicy(),
+        isPaused,
+        signal: extra?.signal,
+      });
+    }
     const baseSid = String(getDefaultSessionId() || (isRemote ? "remote_default" : "stdio_default_session"));
     const meta = request.params?._meta && typeof request.params._meta === "object" ? request.params._meta : {};
     const lease = agentRegistry.acquireLease({
