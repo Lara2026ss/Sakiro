@@ -396,39 +396,6 @@ export const VM_PREFIX_PART2 = `
         }
       },
     };
-    const roblox = {
-      status: async () => {
-        const [sessionsRes, stateRes, bridgeRes] = await Promise.all([
-          invoke("zulvako", "RobloxStudio", "Studio.list_sessions", {}).catch((e) => ({ ok: false, error: e?.message || String(e) })),
-          invoke("zulvako", "RobloxStudio", "Studio.get_studio_state", {}).catch((e) => ({ ok: false, error: e?.message || String(e) })),
-          invoke("zulvako", "RobloxStudio", "Studio.get_bridge_status", {}).catch((e) => ({ ok: false, error: e?.message || String(e) })),
-        ]);
-        const sessions = Array.isArray(sessionsRes?.sessions)
-          ? sessionsRes.sessions
-          : Array.isArray(sessionsRes?.data?.sessions)
-          ? sessionsRes.data.sessions
-          : [];
-        const connected = Boolean((sessionsRes?.ok && sessions.length > 0) || stateRes?.ok || bridgeRes?.connected);
-        const activeSession = sessions.find((s) => s.active) || sessions[0] || null;
-        return {
-          ok: true,
-          connected,
-          running: connected,
-          transport: activeSession?.transport || stateRes?.transport || bridgeRes?.transport || (connected ? "native_studiomcp" : null),
-          activeSessionId: activeSession?.sessionId || activeSession?.studioId || sessionsRes?.activeSessionId || null,
-          placeName: activeSession?.placeName || stateRes?.placeName || null,
-          mode: stateRes?.mode || stateRes?.state || null,
-          sessionsCount: sessions.length,
-          sessions,
-          bridge: bridgeRes?.ok ? bridgeRes : undefined,
-        };
-      },
-      execute: (code, opts = {}) => invoke("zulvako", "RobloxStudio", "Luau.execute", { code: String(code || ""), ...(opts || {}) }),
-      listInstances: (opts = {}) => invoke("zulvako", "RobloxStudio", "Instances.get_tree", opts || {}),
-      getScript: (opts = {}) => invoke("zulvako", "RobloxStudio", "Scripts.read", opts || {}),
-      setScript: (opts = {}) => invoke("zulvako", "RobloxStudio", "Scripts.write", opts || {}),
-      playtest: (opts = {}) => invoke("zulvako", "RobloxStudio", "Playtest.start_stop_play", opts || {}),
-    };
     const state = {
       set: (key, value) => invoke("state", "set", "", { key: String(key ?? ""), value }),
       get: function(key, fallback) { return invoke("state", "get", "", { key: String(key ?? ""), hasFallback: arguments.length > 1, fallback }); },
@@ -507,7 +474,7 @@ export const VM_PREFIX_PART2 = `
     };
     const session = {};
 
-    return async function runUserCode(zulvako, z, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, debug, batch, shunx) {
+    return async function runUserCode(zulvako, z, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch, shunx) {
       "use strict";\n`;
-export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, roblox, debug, batch, shunx);
+export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch, shunx);
   })`;

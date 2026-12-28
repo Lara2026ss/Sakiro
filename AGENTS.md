@@ -1,13 +1,12 @@
 # Sakiro MCP — AGENTS.md
 
-Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows ShunX + Chrome CDP + Roblox Studio).
+Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows ShunX + Chrome CDP).
 
 ## 1. Architecture & Where Things Live
 - `server.mjs` — MCP entry point (STDIO + Streamable HTTP).
-- `src/plus/` — Core kernel (`plus-kernel.mjs`), `domain-specs.mjs` (7 Mega-Domains: `Workspace`, `Terminal`, `System`, `Web`, `Code`, `RobloxStudio`, `Guide`), `kernel/tool-schemas.mjs`, `code-mode/` (`vm-runner.mjs`, `output-shaping.mjs`, `facades-part1.mjs`, `facades-part2.mjs`), `pulse-x/` (ShunX client).
+- `src/plus/` — Core kernel (`plus-kernel.mjs`), `domain-specs.mjs` (6 Mega-Domains: `Workspace`, `Terminal`, `System`, `Web`, `Code`, `Guide`), `kernel/tool-schemas.mjs`, `code-mode/` (`vm-runner.mjs`, `output-shaping.mjs`, `facades-part1.mjs`, `facades-part2.mjs`), `pulse-x/` (ShunX client).
 - `src/remote/` — Streamable HTTP gateway, OAuth 2.1 (`oauth-store.mjs`, `oauth-router.mjs`), `remote-policy.mjs`, `agent-registry.mjs`.
 - `host/src/` — Host execution engine, `security/guards.mjs`, `security/redactor.mjs`, shell/files/docs domains.
-- `studio/` — Roblox Studio bridge (`src/bridge/`, `src/domains/`, `plugin/ZulvakoRobloxBridge.lua`).
 - `services/shunx-service/` — Headless `.NET 10` Windows actions engine (`SakiroShunX.exe`, published `--self-contained true -r win-x64`).
 - `skills/` — Focused repository skills (no U+2014 `—` or U+2013 `–` dashes; validated by `validate-skills.mjs`).
 
@@ -18,7 +17,7 @@ Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows ShunX + C
 - Full test suite (must pass 100% WITHOUT `--test-force-exit`): `npm test`
 
 ## 3. Domain & Mode Routing
-- Default tool mode is `cloudflare` (2 tools: `search`, `execute`, `>= 90%` token reduction); keep `compact` (4 tools) and `full` (7 domains) working.
+- Default tool mode is `cloudflare` (2 tools: `search`, `execute`); keep `compact` (4 tools) and `full` (6 domains) working.
 - Use `compact: true` in `execute` for concise responses (`4,000` char cap, stripped wrapper boilerplate).
 
 ## 4. Non-Negotiable Safety Rules

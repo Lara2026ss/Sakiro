@@ -118,7 +118,6 @@ test("v9.7.2: docs.* (csv/pdf/xlsx/docx), jobs.logs post-completed & roblox.stat
         const xR = await docs.excelRead(${JSON.stringify(xlsxPath)});
         const wW = await docs.wordCreate(${JSON.stringify(docxPath)}, { title: "Doc", paragraphs: ["Hola"] });
         const wR = await docs.wordRead(${JSON.stringify(docxPath)});
-        const rb = await roblox.status();
         const job = await sh.bg("Write-Output 'JOB_LOG_OK'");
         let st = null;
         for (let i = 0; i < 20; i++) {
@@ -130,7 +129,6 @@ test("v9.7.2: docs.* (csv/pdf/xlsx/docx), jobs.logs post-completed & roblox.stat
         return {
           cW: cW.ok, cR: cR.ok, pW: pW.ok, pR: pR.ok,
           xW: xW.ok, xR: xR.ok, wW: wW.ok, wR: wR.ok,
-          rbOk: rb.ok, rbConn: rb.connected,
           jStatus: st?.status,
           jLogsOk: jLogs.ok && (jLogs.logs || []).some(l => l.includes("JOB_LOG_OK")),
         };
@@ -146,8 +144,6 @@ test("v9.7.2: docs.* (csv/pdf/xlsx/docx), jobs.logs post-completed & roblox.stat
     assert.equal(r.xR, true);
     assert.equal(r.wW, true);
     assert.equal(r.wR, true);
-    assert.equal(r.rbOk, true);
-    assert.equal(typeof r.rbConn, "boolean");
     assert.equal(r.jStatus, "completed");
     assert.equal(r.jLogsOk, true);
   } finally {

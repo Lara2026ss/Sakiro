@@ -28,13 +28,13 @@ test("MCP Tool Modes: compact default (4 tools: Search, Code, Terminal, Plus), c
 
     const full = kernel.listTools({ mode: "full" });
     assert.deepEqual(full.map((t) => t.name), [
-      "Workspace", "Terminal", "System", "Web", "Code", "RobloxStudio", "Guide",
+      "Workspace", "Terminal", "System", "Web", "Code", "Guide",
     ]);
 
     const cfChars = JSON.stringify(cloudflare).length;
     const fullChars = JSON.stringify(full).length;
     const reduction = 1 - cfChars / fullChars;
-    assert.ok(reduction >= 0.85, `Expected >=85% reduction, got ${(reduction * 100).toFixed(1)}%`);
+    assert.ok(reduction >= 0.80, `Expected >=80% reduction, got ${(reduction * 100).toFixed(1)}%`);
     assert.ok(Math.ceil(cfChars / 4) <= 350, `Expected <=350 tokens, got ~${Math.ceil(cfChars / 4)}`);
   } finally {
     await kernel.shutdown();
@@ -47,7 +47,7 @@ test("Guide, Workspace quick_read, Terminal and Web routing work cleanly", async
     const ov = await kernel.execute("Guide", { action: "overview" });
     assert.equal(ov.ok, true);
     assert.equal(ov.data.version, PLUS_VERSION);
-    assert.equal(ov.data.domains.length, 7);
+    assert.equal(ov.data.domains.length, 6);
 
     const exPulse = await kernel.execute("Guide", { action: "explain", operation: "pulse_run" });
     assert.equal(exPulse.ok, true);

@@ -83,7 +83,7 @@ async function main() {
 
       // Studio subdomains
       for (const sName of spec.studioSubdomains || []) {
-        const sd = kernel.studioKernel.subdomains.get(sName);
+        const sd = kernel.studioKernel?.subdomains?.get(sName);
         if (!sd) {
           issues.push({ kind: "missing_studio_subdomain", domain: domainName, studioSubdomain: sName });
           continue;
@@ -101,11 +101,11 @@ async function main() {
 
     // Verify no double prefixes in search() .d.ts output across key queries
     const doublePrefixQueries = [
-      "roblox studio luau",
       "git status",
       "workspace bootstrap",
       "desktop ocr",
       "browser screenshot",
+      "system telemetry",
     ];
     const doublePrefixRe = /\b([A-Z][a-zA-Z0-9]+)\.\1\./;
     for (const q of doublePrefixQueries) {

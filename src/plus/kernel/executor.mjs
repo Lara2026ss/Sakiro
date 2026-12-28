@@ -283,24 +283,6 @@ export async function executeKernelTool(kernel, toolName, rawArgs = {}, ctx = {}
       }
     }
 
-    // 4. Route to Studio Kernel (audited & gated via _runWithSecurity)
-    if (spec.studioSubdomains.length > 0) {
-      const opString = targetSub ? `${targetSub}.${targetOp}` : targetOp;
-      const isReadOnlyStudio = /(?:^|\.)(?:get_|list_|inspect_|read_|status|overview|search|describe_op|doctor|qa_video|check_)/i.test(opString);
-      const studioRisk = isReadOnlyStudio ? RiskLevel.READ : RiskLevel.WRITE;
-      return kernel._runWithSecurity(toolName, opString, studioRisk, mergedParams, hostMeta, async () => {
-        if (toolName === "RobloxStudio" && !kernel._studioInited) {
-          await kernel.ensureStudioInit();
-        }
-        const targetMega = spec.studioMega || "RobloxStudio";
-        return kernel.studioKernel.execute(
-          targetMega,
-          { operation: opString, subtool: targetSub || undefined, args: mergedParams, ...studioMeta },
-          ctx
-        );
-      }, ctx);
-    }
-
     return buildStructuredError({
       domain: toolName,
       action: resolvedAction,

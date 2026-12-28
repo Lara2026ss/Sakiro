@@ -13,7 +13,7 @@ export function collectActionsForSpec(kernel, spec) {
       }
     }
     for (const sName of spec.studioSubdomains || []) {
-      const sd = kernel.studioKernel.subdomains.get(sName);
+      const sd = kernel.studioKernel?.subdomains?.get(sName);
       if (!sd) continue;
       for (const op of sd.opsList) {
         actions.add(`${sName}.${op}`);
@@ -29,7 +29,7 @@ export function buildToolsList(kernel, options = {}) {
       return [
         {
           name: "search",
-          description: "Busca acciones en los 7 dominios (desktop, terminal, files, docs, browser, system, roblox) y devuelve firmas .d.ts.",
+          description: "Busca acciones en los 6 dominios (desktop, terminal, files, docs, browser, system) y devuelve firmas .d.ts.",
           inputSchema: {
             type: "object",
             properties: {
@@ -42,7 +42,7 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "execute",
-          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): desktop.*, pulse(steps), sh(), files.*, docs.*, browser.*, roblox.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
+          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): desktop.*, pulse(steps), sh(), files.*, docs.*, browser.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],
@@ -76,7 +76,7 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "Code",
-          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, pulse, desktop.*, files.*, docs.*, browser.*, roblox.*, state.*, jobs.*.",
+          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, pulse, desktop.*, files.*, docs.*, browser.*, state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],
@@ -113,12 +113,12 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "Plus",
-          description: "Despachador directo a cualquiera de los 7 Mega-Dominios (Workspace, Terminal, System, Web, Code, RobloxStudio, Guide) sin envolverlo en JS de Code.",
+          description: "Despachador directo a cualquiera de los 6 Mega-Dominios (Workspace, Terminal, System, Web, Code, Guide) sin envolverlo en JS de Code.",
           inputSchema: {
             type: "object",
             required: ["domain", "action"],
             properties: {
-              domain: { type: "string", description: "Workspace | Terminal | System | Web | Code | RobloxStudio | Guide." },
+              domain: { type: "string", description: "Workspace | Terminal | System | Web | Code | Guide." },
               action: { type: "string", description: "Acción exacta dentro del dominio." },
               args: { type: "object", additionalProperties: true },
               dry_run: { type: "boolean" },

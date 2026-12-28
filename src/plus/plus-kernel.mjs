@@ -14,8 +14,6 @@ import { RiskLevel, createErrorEnvelope } from "../../host/src/contracts.mjs";
 import { redactData } from "../../host/src/security/index.mjs";
 import { registerAllDomains as registerHostDomains } from "../../host/src/domains/index.mjs";
 import { closeAllShellSessions, scheduleShellPrewarm } from "../../host/src/domains/shell-session.mjs";
-import { RobloxKernel } from "../../studio/src/kernel/roblox-kernel.mjs";
-import { registerAllDomains as registerStudioDomains } from "../../studio/src/domains/index.mjs";
 import { SIMPLE_ACTIONS } from "./simple-actions.mjs";
 import { runCodeMode, runBatchMode, runCodeSearch, runCodeDescribe, runCodeSnippet } from "./code-mode.mjs";
 import { PULSE_X_ACTIONS, PULSE_X_LEGACY_ALIASES } from "./pulse-x-domain.mjs";
@@ -53,14 +51,6 @@ export class PlusKernel {
     this.hostEngine = new ExecutionEngine(options.hostOpts || {});
     registerHostDomains(this.hostEngine);
 
-    this.studioKernel = new RobloxKernel({
-      rootDir: path.join(this.rootDir, "studio"),
-      port: options.port,
-      host: options.host,
-      enableNative: options.enableNative !== false,
-    });
-    registerStudioDomains(this.studioKernel);
-
     this.domains = new Map();
     for (const spec of PLUS_DOMAIN_SPECS) {
       this.domains.set(spec.name, spec);
@@ -78,22 +68,13 @@ export class PlusKernel {
     this._studioInited = false;
   }
 
-  async init({ lazyRobloxBridge = false, loadPlugins = true, prewarmShell = true } = {}) {
+  async init({ loadPlugins = true, prewarmShell = true } = {}) {
     if (loadPlugins && !this._pluginsLoaded) {
       await this.reloadPlugins();
       this._pluginsLoaded = true;
     }
     if (prewarmShell) {
       scheduleShellPrewarm({ delayMs: 45 });
-    }
-    if (!lazyRobloxBridge && !this._studioInited) {
-      try {
-        await this.studioKernel.init();
-        this._studioInited = true;
-      } catch (err) {
-        // Non-fatal: Roblox Bridge port may already be bound by another instance
-        this._studioBridgeInitError = err.message;
-      }
     }
   }
 
@@ -150,9 +131,6 @@ export class PlusKernel {
     closeAllShellSessions();
     this.jobManager?.shutdown();
     this.sessionStore?.shutdown();
-    if (this._studioInited) {
-      await this.studioKernel.shutdown();
-    }
   }
 
   _collectActionsForSpec(spec) {
@@ -204,17 +182,6 @@ export class PlusKernel {
       productName: PLUS_PRODUCT_NAME,
       version: PLUS_VERSION,
     });
-  }
-
-  async ensureStudioInit() {
-    if (this._studioInited) return;
-    if (!this._studioInitPromise) {
-      this._studioInitPromise = this.studioKernel.init()
-        .then(() => { this._studioInited = true; })
-        .catch((err) => { this._studioBridgeInitError = err.message; })
-        .finally(() => { this._studioInitPromise = null; });
-    }
-    return this._studioInitPromise;
   }
 
   async _runWithSecurity(domain, action, risk, mergedParams, hostMeta, fn, ctx = {}) {

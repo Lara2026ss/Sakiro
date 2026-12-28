@@ -23,7 +23,7 @@ import { searchCatalogDts } from "./dts/search-and-validate.mjs";
 const execFileAsync = promisify(execFile);
 
 const V7_TOPICS = {
-  execute: { domain: "Code", action: "execute", description: "Ejecuta JS async en sandbox node:vm con barrera real de realm, compilación VM cacheada, parallel/mapLimit/batch/sleep y fachadas para los 7 Mega-Dominios: desktop.*, pulse(), sh(), files.*, docs.*, browser.*, web.*, roblox.*, sys.*, debug.*, state.*, jobs.*, snippets.* y zulvako.<Dominio>.<accion>()." },
+  execute: { domain: "Code", action: "execute", description: "Ejecuta JS async en sandbox node:vm con barrera real de realm, compilación VM cacheada, parallel/mapLimit/batch/sleep y fachadas para los 6 Mega-Dominios: desktop.*, pulse(), sh(), files.*, docs.*, browser.*, web.*, sys.*, debug.*, state.*, jobs.*, snippets.* y zulvako.<Dominio>.<accion>()." },
   search: { domain: "Code", action: "search", description: "Índice invertido ultrarrápido (palabras clave + sinónimos ES/EN) sobre todas las acciones y helpers, devolviendo firmas TypeScript (.d.ts) y ejemplos ejecutables." },
   describe: { domain: "Code", action: "describe", description: "Devuelve firmas TypeScript (.d.ts) granulares para un target ('Dominio', 'Dominio.accion') o lista targets[] con límite max_chars." },
   snippet: { domain: "Code", action: "snippet", description: "Administra macros JS reutilizables (op: 'save' | 'list' | 'get' | 'run' | 'delete')." },
@@ -31,7 +31,7 @@ const V7_TOPICS = {
   pulse_x: { domain: "Workspace", action: "pulse_run", description: "Motor nativo Windows .NET 10 headless (ShunX) con percepción semántica desktop.understand() (UIA + OCR fusionados) y ráfagas rápidas." },
   understand: { domain: "Workspace", action: "pulse_see", description: "Comprensión semántica total de Windows sin píxeles (await desktop.understand()): fusiona árbol UIA + Windows OCR + jerarquía espacial + estado de controles + readable_outline." },
   warm_shell: { domain: "Terminal", action: "run", description: "Sesión PowerShell persistente pre-calentada por defecto (default_session ~25-80ms, aislamiento de cwd, UTF-8 garantizado y escape shell:'cold')." },
-  code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute, >90% ahorro en tools/list) con acceso completo a los 7 Mega-Dominios." },
+  code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute) con acceso completo a los 6 Mega-Dominios." },
   security_profile: { domain: "System", action: "get_environment_info", description: "Política Personal sin fricción por defecto (permite shutdown programado, ajustes de usuario y paquetes; bloquea solo riesgo catastrófico irreversible con código humano de 6 caracteres)." },
   plugins: { domain: "Guide", action: "doctor", description: "Sistema de plugins ESM de usuario en ZULVAKO_PLUGINS_DIR o ~/.zulvako/plugins, integrados con _runWithSecurity y .d.ts." },
 };
@@ -72,7 +72,6 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
           "files (readLines, patch, multiPatch, outline, grep, tree, applyAndCheck)",
           "docs (wordRead, wordCreate, pdfRead, pdfCreate, excelRead, excelWrite, csv)",
           "browser (CDP launch, open, dom, click, fill, eval, screenshot) & web (fetch, dnsResolve)",
-          "roblox (status, execute, listInstances, getScript, setScript, playtest)",
           "sys (telemetry, processes, services, clipboard, env, lastErrors) & debug (diagnostics, trace)",
           "parallel, mapLimit, batch, retry, sleep, state, jobs, snippets",
         ],
@@ -301,7 +300,7 @@ export default {
     }
     const pwsh = detectPwsh();
     let blenderInfo = await checkBin("blender", ["--version"]);
-    if ((!blenderInfo.available || !blenderInfo.version) && typeof plusKernel.studioKernel.blender?.findExecutable === "function") {
+    if ((!blenderInfo.available || !blenderInfo.version) && typeof plusKernel.studioKernel?.blender?.findExecutable === "function") {
       const foundObj = plusKernel.studioKernel.blender.findExecutable();
       if (foundObj?.path) {
         const ver = typeof plusKernel.studioKernel.blender.getVersion === "function"
@@ -364,7 +363,7 @@ export default {
         security_profile: getSecurityProfile(),
         tool_mode_default: process.env.ZULVAKO_TOOL_MODE || "cloudflare",
         host_domains: plusKernel.hostEngine.domains.size,
-        studio_subdomains: plusKernel.studioKernel.subdomains.size,
+        studio_subdomains: plusKernel.studioKernel?.subdomains?.size || 0,
         compressed_domains: plusKernel.domains.size,
         plugins: plusKernel.getPluginsMetadata(),
         tools: {
@@ -381,9 +380,9 @@ export default {
         },
         pulse_x: cuStatus.data,
         roblox_bridge: {
-          initialized: plusKernel._studioInited,
-          mode: plusKernel.studioKernel.bridge?.mode || "inactive",
-          port: plusKernel.studioKernel.bridge?.port || 44755,
+          initialized: false,
+          mode: plusKernel.studioKernel?.bridge?.mode || "removed",
+          port: plusKernel.studioKernel?.bridge?.port || 0,
           plugin_installed: robloxPluginInstalled,
           plugins_dir: robloxPluginsDir,
           error: plusKernel._studioBridgeInitError || null,
@@ -480,7 +479,7 @@ export default {
     }
     // Direct Studio subdomain introspection (accepts "op" or "Subdomain.op")
     const [subQ, opQ] = opQuery.includes(".") ? opQuery.split(".", 2) : [null, opQuery];
-    for (const [sName, sd] of plusKernel.studioKernel.subdomains.entries()) {
+    for (const [sName, sd] of (plusKernel.studioKernel?.subdomains?.entries() || [])) {
       if (subQ && sName.toLowerCase() !== subQ.toLowerCase()) continue;
       if (sd.operations?.[opQ]) {
         const opDef = sd.operations[opQ];

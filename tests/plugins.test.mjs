@@ -178,10 +178,6 @@ test("Plugins + Guide: MCP Resource zulvako://plugins/loaded y retiro de guías 
     assert.equal(hostExp.ok, true);
     assert.equal(hostExp.data.engine, "host");
 
-    const studioExp = await kernel.execute("Guide", { action: "explain", args: { operation: "Studio.get_studio_state" } });
-    assert.equal(studioExp.ok, true);
-    assert.equal(studioExp.data.engine, "studio");
-
     const pluginExp = await kernel.execute("Guide", { action: "explain", args: { operation: "DemoPlugin.greet" } });
     assert.equal(pluginExp.ok, true);
     assert.equal(pluginExp.data.engine, "plugin");
@@ -254,10 +250,8 @@ test("Plugins: Guide.plugins (list, reload, scaffold) + atajo plugins.* en execu
   }
 });
 
-test("Barrels Bloque 1: services y studio-bridge preservan catálogo y fixes", async () => {
+test("Barrels Bloque 1: services preserva catálogo y fixes", async () => {
   const { createServicesDomain } = await import("../host/src/domains/services.mjs");
-  const { StudioBridge } = await import("../studio/src/bridge/studio-bridge.mjs");
-  const { isValidLocalHostHeader } = await import("../studio/src/bridge/studio/http-helpers.mjs");
 
   // 1. Services barrel preserves all 9 PSeInt ops
   const svcDom = createServicesDomain();
@@ -273,18 +267,4 @@ test("Barrels Bloque 1: services y studio-bridge preservan catálogo y fixes", a
     use_cli: false,
   });
   assert.equal(valRes.valid, true);
-
-  // 2. StudioBridge IPv6 localhost Host header fix + clean start/stop
-  assert.equal(isValidLocalHostHeader({ headers: { host: "[::1]:44755" } }), true);
-  assert.equal(isValidLocalHostHeader({ headers: { host: "127.0.0.1:44755" } }), true);
-  assert.equal(isValidLocalHostHeader({ headers: { host: "evil.example:44755" } }), false);
-
-  const bridge = new StudioBridge({ rootDir: path.join(ROOT_DIR, "studio"), port: 0, enableNative: false });
-  // Port 0 isn't clamped < 1024; test high ephemeral port
-  const bridgeHigh = new StudioBridge({ rootDir: path.join(ROOT_DIR, "studio"), port: 49876, enableNative: false });
-  const started = await bridgeHigh.start();
-  assert.equal(started.mode, "hub");
-  await bridgeHigh.stop();
-  assert.equal(bridgeHigh.mode, "stopped");
-  void bridge;
 });

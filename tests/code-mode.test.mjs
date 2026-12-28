@@ -105,7 +105,7 @@ test("Code Mode search (.d.ts ES/EN + ocr/jobs), batch, shortcuts and snippets C
     assert.equal(sv.ok, true);
     const rn = await kernel.execute("Code", { action: "snippet", op: "run", name: "quick_ov" });
     assert.equal(rn.ok, true);
-    assert.equal(rn.data.result, 7);
+    assert.equal(rn.data.result, 6);
     const dl = await kernel.execute("Code", { action: "snippet", op: "delete", name: "quick_ov" });
     assert.equal(dl.ok, true);
   } finally {

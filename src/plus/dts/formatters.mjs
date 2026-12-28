@@ -161,7 +161,7 @@ export function getActionMeta(plusKernel, domainName, actionName) {
   }
   const candidateStudios = sName ? [sName] : spec.studioSubdomains;
   for (const sub of candidateStudios) {
-    const sd = plusKernel.studioKernel.subdomains.get(sub);
+    const sd = plusKernel.studioKernel?.subdomains?.get(sub);
     const opDef = sd?.operations?.[sOp];
     if (opDef) {
       return {
@@ -284,7 +284,7 @@ export function buildActionDtsLine(plusKernel, domainName, actionName) {
   }
   const candidateStudios = sName ? [sName] : spec.studioSubdomains;
   for (const sub of candidateStudios) {
-    const sd = plusKernel.studioKernel.subdomains.get(sub);
+    const sd = plusKernel.studioKernel?.subdomains?.get(sub);
     const opDef = sd?.operations?.[sOp];
     if (opDef) {
       const sig = studioParamsToTs(opDef.params);

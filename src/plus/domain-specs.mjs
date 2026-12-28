@@ -88,40 +88,9 @@ export const PLUS_DOMAIN_SPECS = [
     simpleActions: ["execute", "batch", "search", "describe", "snippet"],
   },
   {
-    name: "RobloxStudio",
-    description:
-      "Ingeniería en vivo para Roblox Studio (15 subdominios: instancias, scripts Luau, mundo, terreno, iluminación, UI, física, rigging, playtest).",
-    starCapabilities: [
-      "roblox.status() / roblox.execute(luauCode) — Inspección y ejecución Luau en Studio",
-      "roblox.{listInstances,getScript,setScript,playtest} — Edición de scripts y pruebas",
-    ],
-    executeOneLiner: "await roblox.status()",
-    hostDomains: [],
-    studioSubdomains: [
-      "Studio",
-      "Instances",
-      "Properties",
-      "Scripts",
-      "Luau",
-      "World",
-      "Terrain",
-      "Lighting",
-      "UI",
-      "Assets",
-      "Physics",
-      "Selection",
-      "Playtest",
-      "Effects",
-      "Rig",
-    ],
-    studioMega: "RobloxStudio",
-    includeStudioRoutingParams: true,
-    simpleActions: [],
-  },
-  {
     name: "Guide",
     description:
-      "Mapa vivo de los 7 Mega-Dominios, buscador tokenizado .d.ts, recetas ejecutables, diagnóstico integral de herramientas (doctor), gestión de plugins ESM y Flight Recorder de errores/trazas.",
+      "Mapa vivo de los 6 Mega-Dominios, buscador tokenizado .d.ts, recetas ejecutables, diagnóstico integral de herramientas (doctor), gestión de plugins ESM y Flight Recorder de errores/trazas.",
     starCapabilities: [
       "zulvako.Guide.overview() / recipes() / doctor({ fix: true }) — Mapa completo y auto-reparación",
       "debug.diagnostics() / debug.trace(traceId) — Flight Recorder de bugs y latencias",

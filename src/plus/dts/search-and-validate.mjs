@@ -302,7 +302,7 @@ export function describeTargetsDts(plusKernel, targetInput, { maxChars = 6000 } 
         continue;
       }
 
-      const sd = plusKernel.studioKernel.subdomains.get(rawTarget);
+      const sd = plusKernel.studioKernel?.subdomains?.get(rawTarget);
       if (sd) {
         const parent = [...plusKernel.domains.values()].find((s) => s.studioSubdomains.includes(rawTarget));
         const ops = sd.opsList.slice(0, 20).map((op) => {

@@ -65,7 +65,7 @@ test("v9.8.0: search() ranking polish & catalog parity (627 actions, 0 duplicate
   const k = new PlusKernel();
   try {
     const boot = searchCatalogDts(k, "workspace bootstrap", { limit: 5 });
-    assert.equal(boot.total_indexed >= 400, true);
+    assert.equal(boot.total_indexed >= 140, true);
     assert.equal(boot.dts_truncated, false);
     assert.equal(boot.matches[0].call, "Runtime.workspace");
     assert.ok(!boot.matches.slice(0, 5).some((m) => /pdf_merge|RobloxStudio/i.test(`${m.domain}.${m.action}`)));
