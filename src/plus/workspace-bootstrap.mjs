@@ -135,13 +135,12 @@ export async function workspaceBootstrap(targetPath, opts = {}, deps = {}) {
   const includeSkills = opts.include_skills !== false;
 
   const treeRes = fileTree({ path: root, depth, include_sizes: false });
-  const [gitState, python, ffmpeg, ytdlp, dotnet, blender] = await Promise.all([
+  const [gitState, python, ffmpeg, ytdlp, dotnet] = await Promise.all([
     probeGitState(root),
     probeBin("python", ["--version"]),
     probeBin("ffmpeg", ["-version"]),
     probeBin("yt-dlp", ["--version"]),
     probeBin("dotnet", ["--version"]),
-    probeBin("blender", ["--version"]),
   ]);
 
   let ytdlpInfo = ytdlp;
@@ -197,7 +196,6 @@ export async function workspaceBootstrap(targetPath, opts = {}, deps = {}) {
       ffmpeg,
       yt_dlp: ytdlpInfo,
       dotnet: dotnetInfo,
-      blender,
       pulse_x: pulseStatus,
       cdp: cdpStatus,
     },

@@ -319,7 +319,7 @@ export function createZulvakoMcpServer(kernel, options = {}) {
         uri: "zulvako://plus/recipes",
         name: "Zulvako Recipes",
         mimeType: "application/json",
-        description: "Recetas rápidas para Blender, Video, Terminal y Workspace.",
+        description: "Recetas rápidas para Workspace, Terminal, System y Web.",
       },
       {
         uri: "zulvako://pulse/windows",

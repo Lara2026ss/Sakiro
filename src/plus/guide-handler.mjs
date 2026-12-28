@@ -299,37 +299,12 @@ export default {
       }
     }
     const pwsh = detectPwsh();
-    let blenderInfo = await checkBin("blender", ["--version"]);
-    if ((!blenderInfo.available || !blenderInfo.version) && typeof plusKernel.studioKernel?.blender?.findExecutable === "function") {
-      const foundObj = plusKernel.studioKernel.blender.findExecutable();
-      if (foundObj?.path) {
-        const ver = typeof plusKernel.studioKernel.blender.getVersion === "function"
-          ? plusKernel.studioKernel.blender.getVersion(foundObj)
-          : null;
-        blenderInfo = ver
-          ? { available: true, version: ver, source: foundObj.source }
-          : await checkBin(foundObj.path, ["--version"]);
-      }
-    }
-    const motionwebDir = path.join(plusKernel.rootDir, "studio", "scripts", "motionweb");
-    const remotionInstalled = fs.existsSync(path.join(motionwebDir, "node_modules", "remotion"));
-    const remotionBrowserDir = path.join(motionwebDir, "node_modules", ".remotion", "chrome-headless-shell");
-    const chromiumReady = fs.existsSync(remotionBrowserDir) && fs.readdirSync(remotionBrowserDir).length > 0;
     const cuStatus = await PULSE_X_ACTIONS.pulse_service.handler({ mode: "status", auto_start: false });
-    const localApp = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
-    const robloxPluginsDir = path.join(localApp, "Roblox", "Plugins");
-    const robloxPluginInstalled =
-      fs.existsSync(path.join(robloxPluginsDir, "ZulvakoStudioBridge.lua")) ||
-      fs.existsSync(path.join(robloxPluginsDir, "ZulvakoStudioBridge.rbxmx")) ||
-      (fs.existsSync(robloxPluginsDir) &&
-        fs.readdirSync(robloxPluginsDir).some((f) => /zulvako/i.test(f)));
 
     const actionsTaken = [];
     const repairCommands = [];
-    if (!remotionInstalled) repairCommands.push("npm --prefix studio/scripts/motionweb install");
-    if (!chromiumReady) repairCommands.push("npx --prefix studio/scripts/motionweb remotion browser ensure");
     if (!cuStatus.data?.service_exe_exists) {
-      repairCommands.push("dotnet publish services/pulse-x-service -c Release -r win-x64 --self-contained true -o services/pulse-x-service/bin/publish");
+      repairCommands.push("dotnet publish services/shunx-service -c Release -r win-x64 --self-contained true -o services/shunx-service/bin/publish");
     }
 
     if (params.fix === true) {
@@ -375,18 +350,8 @@ export default {
           pwsh: pwsh.available
             ? { available: true, version: pwsh.version, path: pwsh.path }
             : { available: false, fallback: "powershell.exe 5.1" },
-          blender: blenderInfo,
-          remotion: { available: remotionInstalled, chromium_headless_ready: chromiumReady },
         },
         pulse_x: cuStatus.data,
-        roblox_bridge: {
-          initialized: false,
-          mode: plusKernel.studioKernel?.bridge?.mode || "removed",
-          port: plusKernel.studioKernel?.bridge?.port || 0,
-          plugin_installed: robloxPluginInstalled,
-          plugins_dir: robloxPluginsDir,
-          error: plusKernel._studioBridgeInitError || null,
-        },
         fix_applied: params.fix === true,
         actions_taken: actionsTaken,
         repair_commands: repairCommands,

@@ -42,8 +42,6 @@ export function buildAdminStatus(gw) {
       sessions: sessionSummaries,
       capabilities: {
         pulseX: Boolean(gw.pulseXAlive),
-        yt_dlp: Boolean(gw.kernel?._cachedDoctor?.tools?.yt_dlp?.available ?? true),
-        blender: Boolean(gw.kernel?._cachedDoctor?.tools?.blender?.available ?? true),
         cdp: true,
       },
       stats: {
