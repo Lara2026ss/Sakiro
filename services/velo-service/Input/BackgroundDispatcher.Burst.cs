@@ -197,8 +197,45 @@ internal static partial class BackgroundDispatcher
         string rawRef = b["ref"]?.ToString()?.Trim() ?? "";
         string act = (b["act"]?.GetValue<string>() ?? b["do"]?.GetValue<string>() ?? "click").ToLowerInvariant();
 
+        if (!Win32.IsWindow(hwnd))
+            return new { ok = false, error_code = "STALE_REF", error = "La ventana objetivo se cerró; ejecuta velo.understand() nuevamente.", hwnd = hwndKey };
+        if (Win32.IsTargetWindowElevated(hwnd))
+            return new { ok = false, error_code = "UIPI_ELEVATED", error = "Ventana objetivo elevada (UIPI_ELEVATED)." };
+
         if (!UiaIndexerCache.TryResolveRef(hwndKey, rawRef, out var item, out string errCode, out string errMsg))
             return new { ok = false, error_code = errCode, error = errMsg, hwnd = hwndKey };
+
+        // Stale-ref guard: verify element bounding rect hasn't drifted drastically since snapshot
+        if (item.Element != null)
+        {
+            try
+            {
+                var liveRect = item.Element.Current.BoundingRectangle;
+                if (!liveRect.IsEmpty)
+                {
+                    int dx = Math.Abs((int)liveRect.X - item.X);
+                    int dy = Math.Abs((int)liveRect.Y - item.Y);
+                    if (dx > 28 || dy > 28)
+                    {
+                        UiaIndexerCache.Invalidate(hwndKey);
+                        return new
+                        {
+                            ok = false,
+                            error_code = "STALE_REF",
+                            error = $"El elemento {rawRef} se desplazó ({dx}px, {dy}px). Re-escanea con velo.understand().",
+                            hwnd = hwndKey,
+                            @ref = rawRef,
+                            drift = new { dx, dy }
+                        };
+                    }
+                }
+            }
+            catch
+            {
+                UiaIndexerCache.Invalidate(hwndKey);
+                return new { ok = false, error_code = "STALE_REF", error = $"El elemento {rawRef} ya no existe en UIA.", hwnd = hwndKey, @ref = rawRef };
+            }
+        }
         targetBox = new Rectangle(item.X, item.Y, item.Width, item.Height);
 
         object comPattern = null;
@@ -417,11 +454,13 @@ internal static partial class BackgroundDispatcher
 
         try
         {
+            HumanOverrideGuard.BeginBurst(checkMouseOverride: false);
             for (int i = 0; i < steps.Count; i++)
             {
-                if (EscKillSwitch.IsEscapePressed())
+                if (HumanOverrideGuard.CheckAbort(out string abortReason))
                 {
                     abortedByEsc = true;
+                    failedStep = new { step = i + 1, aborted_by_user = true, reason = abortReason };
                     break;
                 }
 
@@ -630,6 +669,7 @@ internal static partial class BackgroundDispatcher
         }
         finally
         {
+            HumanOverrideGuard.EndBurst();
         }
 
         object snapDiff = null;

@@ -97,6 +97,27 @@ test("Phase 3: SakiroVelo.exe isolated headless E2E (401/403, /health, /windows,
     assert.equal(st.json.enabled, false);
     assert.equal(st.json.visible, false);
     assert.equal(st.json.headless, true);
+
+    // 5. Block 1 safety endpoints: /safety/status, /safety/reset, /safety/uipi & stale-ref guard
+    const safeSt = await req(port, token, "/safety/status", {});
+    assert.equal(safeSt.status, 200);
+    assert.equal(safeSt.json.ok, true);
+    assert.equal(safeSt.json.armed, false);
+    assert.equal(typeof safeSt.json.self_integrity, "string");
+
+    const safeReset = await req(port, token, "/safety/reset", {});
+    assert.equal(safeReset.status, 200);
+    assert.equal(safeReset.json.triggered, false);
+
+    const uipiInvalid = await req(port, token, "/safety/uipi", { hwnd: 0 });
+    assert.equal(uipiInvalid.status, 200);
+    assert.equal(uipiInvalid.json.ok, true);
+    assert.equal(uipiInvalid.json.blocked, false);
+
+    const staleRef = await req(port, token, "/ref_act", { hwnd: 999999999, ref: "@1", act: "click" });
+    assert.equal(staleRef.status, 200);
+    assert.equal(staleRef.json.ok, false);
+    assert.equal(staleRef.json.error_code, "STALE_REF");
   } finally {
     if (token) {
       await req(port, token, "/shutdown").catch(() => {});

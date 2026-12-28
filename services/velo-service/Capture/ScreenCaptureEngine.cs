@@ -18,27 +18,57 @@ internal static class ScreenCaptureEngine
 {
     public static bool IsBitmapBlankOrFlat(SD.Bitmap bmp)
     {
-        int stepX = Math.Max(1, bmp.Width / 14);
-        int stepY = Math.Max(1, bmp.Height / 14);
-        double sum = 0;
-        double sumSq = 0;
-        int n = 0;
-        for (int y = stepY; y < bmp.Height - stepY; y += stepY)
+        if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0) return true;
+        int w = bmp.Width;
+        int h = bmp.Height;
+        int stepX = Math.Max(1, w / 14);
+        int stepY = Math.Max(1, h / 14);
+        var rect = new SD.Rectangle(0, 0, w, h);
+        SDI.BitmapData data = null;
+        try
         {
-            for (int x = stepX; x < bmp.Width - stepX; x += stepX)
+            data = bmp.LockBits(rect, SDI.ImageLockMode.ReadOnly, SDI.PixelFormat.Format32bppArgb);
+            int stride = Math.Abs(data.Stride);
+            int bytes = stride * h;
+            byte[] buffer = new byte[bytes];
+            Marshal.Copy(data.Scan0, buffer, 0, bytes);
+
+            double sum = 0;
+            double sumSq = 0;
+            int n = 0;
+            for (int y = stepY; y < h - stepY; y += stepY)
             {
-                var px = bmp.GetPixel(x, y);
-                double lum = px.A > 10 ? (0.299 * px.R + 0.587 * px.G + 0.114 * px.B) : 0.0;
-                sum += lum;
-                sumSq += lum * lum;
-                n++;
+                int row = y * stride;
+                for (int x = stepX; x < w - stepX; x += stepX)
+                {
+                    int idx = row + x * 4;
+                    byte b = buffer[idx];
+                    byte g = buffer[idx + 1];
+                    byte r = buffer[idx + 2];
+                    byte a = buffer[idx + 3];
+                    double lum = a > 10 ? (0.299 * r + 0.587 * g + 0.114 * b) : 0.0;
+                    sum += lum;
+                    sumSq += lum * lum;
+                    n++;
+                }
+            }
+            if (n == 0) return true;
+            double avg = sum / n;
+            double variance = Math.Max(0, (sumSq / n) - (avg * avg));
+            double std = Math.Sqrt(variance);
+            return avg < 2.0 && std < 1.5;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (data != null)
+            {
+                try { bmp.UnlockBits(data); } catch { }
             }
         }
-        if (n == 0) return true;
-        double avg = sum / n;
-        double variance = Math.Max(0, (sumSq / n) - (avg * avg));
-        double std = Math.Sqrt(variance);
-        return avg < 2.0 && std < 1.5;
     }
 
     private static bool IsMostlyBlack(SD.Bitmap bmp) => IsBitmapBlankOrFlat(bmp);

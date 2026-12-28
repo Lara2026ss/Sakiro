@@ -84,6 +84,9 @@ internal static class Program
                 "/understand" => await SemanticUnderstandEngine.UnderstandAsync(body).ConfigureAwait(false),
                 "/snapshot" => UiaIndexerCache.BuildSnapshotWithDiff(body),
                 "/ref_act" => BackgroundDispatcher.ActOnRef(body, out _),
+                "/safety/status" => HumanOverrideGuard.GetStatus(),
+                "/safety/reset" => RunSafetyReset(),
+                "/safety/uipi" => UipiPreflight.CheckWindow(UiaIndexerCache.ResolveTargetHwnd(body)),
                 "/read_text" => UiaIndexerCache.ReadWindowText(body),
                 "/ocr" => await WindowsOcrEngine.ReadWindowTextOcrAsync(
                     string.Equals(body["space"]?.GetValue<string>(), "screen", StringComparison.OrdinalIgnoreCase) &&
@@ -152,6 +155,12 @@ internal static class Program
                 _ => new { ok = false, error = $"Endpoint desconocido: {path}" }
             };
         }, cts, listener).ConfigureAwait(false);
+    }
+
+    private static object RunSafetyReset()
+    {
+        HumanOverrideGuard.Reset();
+        return HumanOverrideGuard.GetStatus();
     }
 
     private static object Shutdown(CancellationTokenSource cts, HttpListener listener)
