@@ -61,12 +61,12 @@ const LEGACY_ACTION_ALIASES = Object.freeze({
 });
 
 const READ_SIMPLE_ACTIONS = new Set([
-  "file_read", "file_tree", "file_search",
-  "jobs", "git", "check", "sessions",
-  "vitals", "procs", "clip_get", "env", "security", "audit",
-  "status", "tabs", "dom", "shot", "element_shot", "probe", "fetch",
+  "file_read", "file_tree", "file_search", "file_batch_read", "file_outline", "workspace_brief",
+  "jobs", "git", "git_summary", "ports", "which", "check", "sessions",
+  "vitals", "procs", "clip_get", "env", "security", "audit", "snapshot", "disks", "service_status",
+  "status", "health", "tabs", "dom", "shot", "element_shot", "probe", "fetch",
   "console", "network", "perf", "a11y", "styles", "wait_for",
-  "find", "inspect",
+  "find", "inspect", "capabilities",
 ]);
 
 function resolveDomainName(name) {
@@ -233,12 +233,68 @@ export async function executeKernelTool(kernel, rawToolName, rawArgs = {}, ctx =
     }
     if (act === "run") return kernel._runWithSecurity("Runner", "run", RiskLevel.WRITE, mergedParams, hostMeta, () => runCodeMode(kernel, mergedParams, ctx), ctx);
     if (act === "batch") return kernel._runWithSecurity("Runner", "batch", RiskLevel.WRITE, mergedParams, hostMeta, () => runBatchMode(kernel, mergedParams, ctx), ctx);
+    if (act === "benchmark") {
+      return kernel._runWithSecurity("Runner", "benchmark", RiskLevel.WRITE, mergedParams, hostMeta, async () => {
+        const iterations = Math.min(Math.max(Number(mergedParams.iterations || 3), 1), 10);
+        const code = String(mergedParams.code || "return await sakiro.Guide.capabilities();");
+        const samples = [];
+        for (let i = 0; i < iterations; i++) {
+          const t0 = performance.now();
+          const res = await runCodeMode(kernel, { ...mergedParams, code, compact: true }, ctx);
+          samples.push({ run: i + 1, ok: res?.ok !== false, ms: Number((performance.now() - t0).toFixed(2)) });
+        }
+        const times = samples.map((s) => s.ms).sort((a, b) => a - b);
+        const avg = Number((times.reduce((a, b) => a + b, 0) / times.length).toFixed(2));
+        const p95 = times[Math.min(times.length - 1, Math.floor(times.length * 0.95))];
+        return {
+          ok: samples.every((s) => s.ok),
+          success: samples.every((s) => s.ok),
+          domain: "Runner",
+          action: "benchmark",
+          data: { iterations, min_ms: times[0], avg_ms: avg, p95_ms: p95, max_ms: times[times.length - 1], samples },
+          error: null,
+        };
+      }, ctx);
+    }
+    if (act === "workflow") {
+      return kernel._runWithSecurity("Runner", "workflow", RiskLevel.WRITE, mergedParams, hostMeta, async () => {
+        const wf = String(mergedParams.name || mergedParams.workflow || "workspace_health").toLowerCase();
+        const templates = {
+          workspace_health: [
+            { domain: "Workspace", action: "workspace_brief", args: { path: mergedParams.path || "." } },
+            { domain: "Shell", action: "git_summary", args: { repo_path: mergedParams.path || "." } },
+            { domain: "Machine", action: "vitals", args: {} },
+          ],
+          full_audit: [
+            { domain: "Machine", action: "snapshot", args: {} },
+            { domain: "Shell", action: "which", args: {} },
+            { domain: "Browser", action: "health", args: {} },
+            { domain: "Guide", action: "capabilities", args: {} },
+          ],
+          browser_audit: [
+            { domain: "Browser", action: "health", args: {} },
+            { domain: "Browser", action: "audit", args: {} },
+          ],
+        };
+        const calls = templates[wf];
+        if (!calls) {
+          return {
+            ok: false,
+            success: false,
+            domain: "Runner",
+            action: "workflow",
+            error: { code: "NOT_FOUND", message: `Unknown workflow '${wf}'. Available: ${Object.keys(templates).join(", ")}` },
+          };
+        }
+        return runBatchMode(kernel, { calls, parallel: true }, ctx);
+      }, ctx);
+    }
     return {
       ok: false,
       success: false,
       domain: "Runner",
       action: act,
-      error: { code: "NOT_FOUND", message: `Unknown action '${act}' in Runner. Use: run, batch, find, inspect, macro.` },
+      error: { code: "NOT_FOUND", message: `Unknown action '${act}' in Runner. Use: run, batch, find, inspect, macro, benchmark, workflow.` },
     };
   }
 

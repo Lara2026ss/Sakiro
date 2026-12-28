@@ -155,7 +155,7 @@ function resolveEnvToolMode(opts) {
     opts.toolMode ||
     process.env.SAKIRO_REMOTE_TOOL_MODE ||
     process.env.ZULVAKO_REMOTE_TOOL_MODE ||
-    "compact"
+    "full"
   );
 }
 

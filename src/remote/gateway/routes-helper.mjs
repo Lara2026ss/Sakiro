@@ -37,13 +37,30 @@ export function buildAdminStatus(gw) {
     const compactChars = JSON.stringify(gw.kernel.listTools({ mode: "compact" })).length;
     const fullChars = JSON.stringify(fullToolsList).length;
     const reductionPct = fullChars > 0 ? Number(((1 - compactChars / fullChars) * 100).toFixed(1)) : 0;
+    const effToolMode = gw.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || "full";
+    const toolUsage = Object.entries(gw.stats.callsByTool || {})
+      .map(([tool, info]) => ({
+        tool,
+        calls: info.calls,
+        errors: info.errors,
+        avgMs: info.calls > 0 ? Math.round(info.totalMs / info.calls) : 0,
+        lastAt: info.lastAt,
+        lastAction: info.lastAction || "",
+        topActions: Object.entries(info.actions || {})
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([name, count]) => ({ name, count })),
+      }))
+      .sort((a, b) => b.calls - a.calls);
     return {
       ok: true,
       service: "sakiro-remote",
       version: VERSION,
-      toolMode: gw.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "compact",
+      toolMode: effToolMode,
+      domainsMatch: effToolMode === (process.env.SAKIRO_TOOL_MODE || "full"),
       compactTools,
       fullDomains,
+      toolUsage,
       tokenStats: { compactChars, fullChars, reductionPct },
       publicUrl: gw.getPublicBaseUrl(),
       tunnelProvider: gw.tunnelProvider,
@@ -161,10 +178,23 @@ export async function handleMcpRoute(gw, req, res) {
             gw.stats.totalLatencyMs += dt;
             if (res.statusCode >= 400) gw.stats.callsError += 1;
             const tName = String(parsedBody?.params?.name || "tool");
-            gw.stats.lastToolLabel = tName;
+            const tAction = String(parsedBody?.params?.arguments?.action || parsedBody?.params?.arguments?.operation || "").trim();
+            const isErr = res.statusCode >= 400;
+            gw.stats.lastToolLabel = tAction ? `${tName}.${tAction}` : tName;
             gw.stats.lastToolAt = Date.now();
-            gw.stats.recentLatencies.push({ tool: tName, ms: dt, ok: res.statusCode < 400, at: Date.now() });
+            gw.stats.recentLatencies.push({ tool: tName, action: tAction || null, ms: dt, ok: !isErr, at: Date.now() });
             if (gw.stats.recentLatencies.length > 24) gw.stats.recentLatencies.shift();
+            if (!gw.stats.callsByTool) gw.stats.callsByTool = {};
+            const bucket = gw.stats.callsByTool[tName] || { calls: 0, errors: 0, totalMs: 0, lastAt: 0, lastAction: "", actions: {} };
+            bucket.calls += 1;
+            if (isErr) bucket.errors += 1;
+            bucket.totalMs += dt;
+            bucket.lastAt = Date.now();
+            if (tAction) {
+              bucket.lastAction = tAction;
+              bucket.actions[tAction] = (bucket.actions[tAction] || 0) + 1;
+            }
+            gw.stats.callsByTool[tName] = bucket;
           }
         } catch (err) {
           if (clientAborted || res.destroyed) return;
@@ -205,7 +235,7 @@ export async function handleMcpRoute(gw, req, res) {
             isRemote: true,
             source: reqSource,
             agentRegistry: gw.agentRegistry,
-            toolMode: gw.toolMode || "compact",
+            toolMode: gw.toolMode || "full",
             remotePolicy: () => gw.remotePolicy,
             isPaused: () => gw.paused,
             defaultSessionId: () => activeSessionId,

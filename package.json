@@ -1,7 +1,7 @@
 {
   "name": "sakiro",
-  "version": "4.1.0",
-  "description": "Sakiro v4.1 by Saniko — Modern Windows MCP Server with 6 Domains (Workspace, Shell, Machine, Browser DevTools Pro, Runner, Guide), Compact 4-Tool Remote Mode, Streamable HTTP + OAuth 2.1, Velo (.NET 10), and SEP-1865 MCP App Dashboard.",
+  "version": "4.2.0",
+  "description": "Sakiro v4.2 by Saniko — Modern Windows MCP Server (6 Unified Domains, Chrome DevTools Pro CDP, Velo .NET 10, Tool Usage Verification, Streamable HTTP + OAuth 2.1, SEP-1865 MCP App UI).",
   "type": "module",
   "main": "server.mjs",
   "bin": {

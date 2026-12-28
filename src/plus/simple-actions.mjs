@@ -4,9 +4,14 @@
  * Domains: Workspace, Shell, Machine, Browser.
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
-import { CDP_ACTIONS, DEVTOOLS_ACTIONS } from "./cdp-bridge.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { CDP_ACTIONS, DEVTOOLS_ACTIONS, cdpStatus } from "./cdp-bridge.mjs";
+
+const execFileAsync = promisify(execFile);
 
 function okEnvelope(domain, action, data) {
   return { ok: true, success: true, domain, action, operation: action, data, error: null };
@@ -85,6 +90,96 @@ export const SIMPLE_ACTIONS = {
         const { path: p, dir, root, directory, ...rest } = params || {};
         const target = directory || p || dir || root || process.cwd();
         return hostEngine.execute("Files", { operation: "search_fast", args: { directory: target, ...rest } });
+      },
+    },
+    file_batch_read: {
+      description: "Read multiple files in parallel in 1 call (returns content, bytes, line_count, and graceful missing flags).",
+      handler: async (_engines, params) => {
+        const paths = Array.isArray(params.paths) ? params.paths.slice(0, 20) : [];
+        if (paths.length === 0) return errEnvelope("Workspace", "file_batch_read", "Provide non-empty 'paths' array.", "INVALID_ARGUMENT");
+        const maxChars = Math.min(Math.max(Number(params.max_chars_per_file || 8000), 200), 32000);
+        const results = await Promise.all(
+          paths.map(async (rawPath) => {
+            const p = path.resolve(String(rawPath));
+            try {
+              const stat = fs.statSync(p);
+              if (!stat.isFile()) return { path: p, ok: false, error: "NOT_A_FILE" };
+              const raw = fs.readFileSync(p, "utf8");
+              return {
+                path: p,
+                ok: true,
+                bytes: stat.size,
+                lines: raw.split(/\r?\n/).length,
+                truncated: raw.length > maxChars,
+                content: raw.slice(0, maxChars),
+              };
+            } catch (e) {
+              return { path: p, ok: false, error: e?.code || e?.message || "READ_ERROR" };
+            }
+          })
+        );
+        return okEnvelope("Workspace", "file_batch_read", { count: results.length, ok_count: results.filter((r) => r.ok).length, files: results });
+      },
+    },
+    file_outline: {
+      description: "Fast lightweight symbol/structure outline (exports, functions, classes, markdown headings) without parsing overhead.",
+      handler: async (_engines, params) => {
+        const rawPath = params.path || params.file_path || params.file;
+        if (!rawPath) return errEnvelope("Workspace", "file_outline", "Missing 'path'.", "INVALID_ARGUMENT");
+        const p = path.resolve(String(rawPath));
+        try {
+          const lines = fs.readFileSync(p, "utf8").split(/\r?\n/);
+          const symbols = [];
+          const ext = path.extname(p).toLowerCase();
+          for (let i = 0; i < lines.length && symbols.length < 120; i++) {
+            const ln = lines[i];
+            if (ext === ".md") {
+              const m = ln.match(/^(#{1,4})\s+(.+)/);
+              if (m) symbols.push({ line: i + 1, kind: `h${m[1].length}`, name: m[2].trim().slice(0, 80) });
+            } else {
+              const m = ln.match(/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(function|class|const|let|def)\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
+              if (m) symbols.push({ line: i + 1, kind: m[1], name: m[2] });
+            }
+          }
+          return okEnvelope("Workspace", "file_outline", { path: p, total_lines: lines.length, count: symbols.length, symbols });
+        } catch (e) {
+          return errEnvelope("Workspace", "file_outline", e?.message || String(e), e?.code || "READ_ERROR");
+        }
+      },
+    },
+    workspace_brief: {
+      description: "One-shot project orientation: top-level entries, manifest summary (package.json/pyproject.toml), and key config flags.",
+      handler: async (_engines, params) => {
+        const root = path.resolve(String(params.path || params.dir || process.cwd()));
+        try {
+          const entries = fs.readdirSync(root, { withFileTypes: true }).slice(0, 60).map((d) => ({
+            name: d.name,
+            type: d.isDirectory() ? "dir" : "file",
+          }));
+          let pkg = null;
+          const pkgPath = path.join(root, "package.json");
+          if (fs.existsSync(pkgPath)) {
+            const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+            pkg = {
+              name: parsed.name,
+              version: parsed.version,
+              type: parsed.type || "commonjs",
+              scripts: Object.keys(parsed.scripts || {}).slice(0, 20),
+              deps_count: Object.keys(parsed.dependencies || {}).length,
+            };
+          }
+          return okEnvelope("Workspace", "workspace_brief", {
+            root,
+            entries_count: entries.length,
+            has_git: fs.existsSync(path.join(root, ".git")),
+            has_package_json: Boolean(pkg),
+            has_pyproject: fs.existsSync(path.join(root, "pyproject.toml")),
+            package: pkg,
+            entries,
+          });
+        } catch (e) {
+          return errEnvelope("Workspace", "workspace_brief", e?.message || String(e), e?.code || "IO_ERROR");
+        }
       },
     },
   },
@@ -210,6 +305,60 @@ export const SIMPLE_ACTIONS = {
       description: "Close one persistent PowerShell session or all (all: true).",
       handler: async ({ hostEngine }, params) => hostEngine.execute("Shell", { operation: "close_session", args: params || {} }),
     },
+    git_summary: {
+      description: "Ultra-fast Git digest (branch, short status, last 5 commits) in one shell-less call.",
+      handler: async (_engines, params) => {
+        const cwd = path.resolve(String(params.repo_path || params.cwd || process.cwd()));
+        const runGit = async (args) => {
+          try {
+            const { stdout } = await execFileAsync("git", args, { cwd, timeout: 4000, windowsHide: true });
+            return stdout.trim();
+          } catch (e) {
+            return { error: e?.message || String(e) };
+          }
+        };
+        const [branch, status, log] = await Promise.all([
+          runGit(["rev-parse", "--abbrev-ref", "HEAD"]),
+          runGit(["status", "--short"]),
+          runGit(["log", "-n", String(Math.min(Number(params.limit || 5), 15)), "--oneline"]),
+        ]);
+        const changedFiles = typeof status === "string" && status ? status.split(/\r?\n/).filter(Boolean) : [];
+        return okEnvelope("Shell", "git_summary", {
+          cwd,
+          branch,
+          changed_count: changedFiles.length,
+          status: changedFiles.slice(0, 30),
+          recent_commits: typeof log === "string" && log ? log.split(/\r?\n/) : [],
+        });
+      },
+    },
+    ports: {
+      description: "List active listening TCP ports on the Windows host (dev servers, MCP gateways, DBs).",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("Dev", { operation: "list_listening_ports", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    which: {
+      description: "Fast parallel lookup & version check for common CLI binaries (node, python, git, dotnet, ffmpeg, etc.).",
+      handler: async (_engines, params) => {
+        const bins = Array.isArray(params.bins) && params.bins.length > 0
+          ? params.bins.slice(0, 12)
+          : ["node", "python", "git", "dotnet", "ffmpeg", "yt-dlp"];
+        const checks = await Promise.all(
+          bins.map(async (b) => {
+            const name = String(b).replace(/[^A-Za-z0-9._-]/g, "");
+            if (!name) return { bin: b, available: false };
+            try {
+              const args = name === "ffmpeg" ? ["-version"] : ["--version"];
+              const { stdout } = await execFileAsync(name, args, { timeout: 2500, windowsHide: true });
+              return { bin: name, available: true, version: String(stdout || "").trim().split(/\r?\n/)[0].slice(0, 80) };
+            } catch {
+              return { bin: name, available: false };
+            }
+          })
+        );
+        return okEnvelope("Shell", "which", { count: checks.length, available: checks.filter((c) => c.available).length, binaries: checks });
+      },
+    },
   },
 
   Machine: {
@@ -262,11 +411,69 @@ export const SIMPLE_ACTIONS = {
         });
       },
     },
+    snapshot: {
+      description: "One-shot Windows snapshot: live vitals, top processes, and active security profile in parallel.",
+      handler: async ({ hostEngine }, params, ctx) => {
+        const meta = ctx?.hostMeta || {};
+        const [vitals, procs, sec] = await Promise.all([
+          hostEngine.execute("System", { operation: "get_telemetry", args: {}, ...meta }),
+          hostEngine.execute("System", { operation: "list_processes", args: { limit: params.top_procs || 10 }, ...meta }),
+          hostEngine.execute("Security", { operation: "policy_status", args: {}, ...meta }),
+        ]);
+        return okEnvelope("Machine", "snapshot", {
+          vitals: vitals.ok ? vitals.data : vitals.error,
+          processes: procs.ok ? procs.data : procs.error,
+          security: sec.ok ? sec.data : sec.error,
+        });
+      },
+    },
+    disks: {
+      description: "Fast logical drive free/used storage summary for Windows.",
+      handler: async () => {
+        if (process.platform === "win32") {
+          try {
+            const ps = "Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null -or $_.Free -ne $null } | Select-Object Name,@{N='used_gb';E={[math]::Round($_.Used/1GB,2)}},@{N='free_gb';E={[math]::Round($_.Free/1GB,2)}} | ConvertTo-Json -Compress";
+            const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-Command", ps], { timeout: 4000, windowsHide: true });
+            const parsed = JSON.parse(stdout.trim() || "[]");
+            return okEnvelope("Machine", "disks", { drives: Array.isArray(parsed) ? parsed : [parsed] });
+          } catch (e) {
+            return errEnvelope("Machine", "disks", e?.message || String(e), "DISK_ERROR");
+          }
+        }
+        return okEnvelope("Machine", "disks", { drives: [] });
+      },
+    },
+    service_status: {
+      description: "Check Windows service(s) status with optional name filter.",
+      handler: async (_engines, params) => {
+        const filter = String(params.filter || params.name || "").replace(/[^A-Za-z0-9._*-]/g, "");
+        try {
+          const ps = filter
+            ? `Get-Service -Name '*${filter}*' -ErrorAction SilentlyContinue | Select-Object -First 25 Name,Status,StartType | ConvertTo-Json -Compress`
+            : "Get-Service | Where-Object { $_.Status -eq 'Running' } | Select-Object -First 25 Name,Status,StartType | ConvertTo-Json -Compress";
+          const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-Command", ps], { timeout: 4000, windowsHide: true });
+          const raw = stdout.trim();
+          const parsed = raw ? JSON.parse(raw) : [];
+          const services = Array.isArray(parsed) ? parsed : [parsed];
+          return okEnvelope("Machine", "service_status", { filter: filter || null, count: services.length, services });
+        } catch (e) {
+          return errEnvelope("Machine", "service_status", e?.message || String(e), "SERVICE_ERROR");
+        }
+      },
+    },
   },
 
   Browser: {
     ...BROWSER_CDP_ACTIONS,
     ...DEVTOOLS_ACTIONS,
+    health: {
+      description: "Fast combined CDP browser health check (running, browser version, tab count, latency_ms).",
+      handler: async (_engines, params, ctx) => {
+        const t0 = Date.now();
+        const st = await cdpStatus(params, ctx);
+        return okEnvelope("Browser", "health", { ...st, latency_ms: Date.now() - t0 });
+      },
+    },
     fetch: {
       description: "SSRF-guarded HTTP/HTTPS request diagnostic with status, headers, and timing.",
       handler: async ({ hostEngine }, params, ctx) =>

@@ -52,7 +52,7 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
   const act = actMap[rawAct] || rawAct;
   const allSpecs = [...plusKernel.domains.values()];
 
-  if (act === "overview" || act === "domains") {
+  if (act === "overview" || act === "domains" || act === "capabilities") {
     const domains = allSpecs.map((s) => ({
       name: s.name,
       description: s.description,
@@ -63,6 +63,31 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
       simple_actions: s.simpleActions || [],
       subdomains: [...(s.hostDomains || []), ...(s.studioSubdomains || [])],
     }));
+    if (act === "capabilities") {
+      return {
+        ok: true,
+        success: true,
+        domain: "Guide",
+        action: "capabilities",
+        data: {
+          product: meta.productName,
+          version: meta.version,
+          local_mode: process.env.SAKIRO_TOOL_MODE || "full",
+          remote_mode: process.env.SAKIRO_REMOTE_TOOL_MODE || "full",
+          domains_match_local_and_remote: (process.env.SAKIRO_TOOL_MODE || "full") === (process.env.SAKIRO_REMOTE_TOOL_MODE || "full"),
+          total_domains: domains.length,
+          total_actions: domains.reduce((acc, d) => acc + d.total_actions, 0),
+          devtools_pro: true,
+          mcp_app_ui: "ui://sakiro/dashboard.html",
+          domains: domains.map((d) => ({
+            name: d.name,
+            total_actions: d.total_actions,
+            key_actions: d.simple_actions,
+          })),
+        },
+        error: null,
+      };
+    }
     return {
       ok: true,
       success: true,

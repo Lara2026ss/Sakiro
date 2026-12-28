@@ -43,7 +43,7 @@ export class RemoteGateway {
     this.port = options.port !== undefined ? Number(options.port) : Number(process.env.ZULVAKO_REMOTE_PORT || 8765);
     this.publicUrlOverride = options.publicUrl ? String(options.publicUrl).replace(/\/+$/, "") : null;
     this.remotePolicy = getRemotePolicy(options.remotePolicy);
-    this.toolMode = options.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || "compact";
+    this.toolMode = options.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || "full";
     this.forceNewPin = Boolean(options.forceNewPin);
     this.verbose = Boolean(options.verbose);
     this.onLog = typeof options.onLog === "function" ? options.onLog : null;
@@ -71,6 +71,7 @@ export class RemoteGateway {
       lastToolLabel: "",
       lastToolAt: 0,
       recentLatencies: [],
+      callsByTool: {},
     };
   }
 
@@ -316,6 +317,7 @@ export class RemoteGateway {
           toolMode: status.toolMode,
           compactTools: status.compactTools,
           fullDomains: status.fullDomains,
+          toolUsage: status.toolUsage,
           tokenStats: status.tokenStats,
           tunnelProvider: status.tunnelProvider,
           tunnelState: status.tunnelState,

@@ -121,7 +121,7 @@ export function createZulvakoMcpServer(kernel, options = {}) {
   const clientSource = isRemote ? "gemini_app" : "antigravity";
   const envToolMode = process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || undefined;
   const envRemoteToolMode = process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || undefined;
-  const toolMode = options.toolMode || (isRemote ? envRemoteToolMode || "compact" : envToolMode || "full");
+  const toolMode = options.toolMode || (isRemote ? envRemoteToolMode || "full" : envToolMode || "full");
   const agentRegistry = options.agentRegistry || new AgentRegistry();
   const getRemotePolicy = typeof options.remotePolicy === "function" ? options.remotePolicy : () => options.remotePolicy || null;
   const isPaused = typeof options.isPaused === "function" ? options.isPaused : () => Boolean(options.isPaused);

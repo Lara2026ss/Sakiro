@@ -71,10 +71,11 @@ export function renderLocalDashboardHtml({
   activeSessions = 0,
   pinInfo = { active: false, pin: "", expiresAt: 0 },
   auditEvents = [],
-  version = "4.0.0",
-  toolMode = "compact",
+  version = "4.2.0",
+  toolMode = "full",
   compactTools = [],
   fullDomains = [],
+  toolUsage = [],
   tokenStats = { compactChars: 0, fullChars: 0, reductionPct: 0 },
   tunnelProvider = "none",
   tunnelState = "local",
@@ -104,6 +105,7 @@ export function renderLocalDashboardHtml({
     toolMode,
     compactTools,
     fullDomains,
+    toolUsage,
     tokenStats,
     tunnelProvider,
     tunnelState,
@@ -287,16 +289,24 @@ export function renderLocalDashboardHtml({
     <section class="card">
       <div class="row between">
         <div>
-          <div class="label">Exposed Tools — Remote Compact Mode</div>
-          <div class="muted" id="tokenMeta">Compacted tools reduce prompt tokens for fast remote LLM execution.</div>
+          <div class="label">Exposed Tools — Unified Full Domain Names</div>
+          <div class="muted" id="tokenMeta">Remote mode exposes the exact same 6 domain names as local MCP.</div>
         </div>
         <div class="tabs">
-          <button id="tabCompact" class="tab-btn active">Compact (4)</button>
-          <button id="tabFull" class="tab-btn">Full Domains (6)</button>
+          <button id="tabFull" class="tab-btn active">Full Domains (6)</button>
+          <button id="tabCompact" class="tab-btn">Compact (4)</button>
         </div>
       </div>
-      <div id="compactToolsGrid" class="tool-grid"></div>
-      <div id="fullDomainsGrid" class="tool-grid hidden"></div>
+      <div id="fullDomainsGrid" class="tool-grid"></div>
+      <div id="compactToolsGrid" class="tool-grid hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <div class="label">Tool &amp; Domain Usage Verification</div>
+        <span id="usageMeta" class="muted mono">0 tracked</span>
+      </div>
+      <div id="usageList" class="audit-list"></div>
     </section>
 
     <section class="card">
@@ -413,7 +423,7 @@ export function renderLocalDashboardHtml({
       const ts = state.tokenStats || {};
       const tm = document.getElementById("tokenMeta");
       if (ts.reductionPct > 0) {
-        tm.textContent = "Remote mode exposes " + compact.length + " compact tools — " + ts.reductionPct + "% smaller schema vs full (" + ts.compactChars + " vs " + ts.fullChars + " chars).";
+        tm.textContent = "Unified full mode matches local names exactly (6 domains). Optional compact mode saves " + ts.reductionPct + "% schema size (" + ts.compactChars + " vs " + ts.fullChars + " chars).";
       }
 
       cGrid.innerHTML = compact.map((t) =>
@@ -429,6 +439,25 @@ export function renderLocalDashboardHtml({
           '<div class="tool-desc">' + esc(d.description) + '</div>' +
         '</div>'
       ).join("") || '<div class="muted">No domain specs loaded.</div>';
+    }
+
+    function renderUsage() {
+      const list = document.getElementById("usageList");
+      const meta = document.getElementById("usageMeta");
+      const items = Array.isArray(state.toolUsage) ? state.toolUsage : [];
+      meta.textContent = items.length + " tool(s) used";
+      if (items.length === 0) {
+        list.innerHTML = '<div class="muted">No remote tool calls recorded yet.</div>';
+        return;
+      }
+      list.innerHTML = items.map((u) => {
+        const actionsTxt = (u.topActions || []).map((a) => a.name + "(" + a.count + ")").join(", ");
+        return '<div class="audit-item">' +
+          '<span class="mono"><strong>' + esc(u.tool) + '</strong></span>' +
+          '<span>' + esc(u.calls) + ' call(s) · ' + esc(u.avgMs) + 'ms avg' + (actionsTxt ? ' · ' + esc(actionsTxt) : '') + '</span>' +
+          '<span class="muted">' + (u.errors > 0 ? (u.errors + ' err') : 'OK') + '</span>' +
+        '</div>';
+      }).join("");
     }
 
     function renderAudit() {
@@ -511,6 +540,7 @@ export function renderLocalDashboardHtml({
       }
 
       renderTools();
+      renderUsage();
       renderAudit();
     }
 
@@ -531,6 +561,7 @@ export function renderLocalDashboardHtml({
       state.toolMode = data.toolMode || state.toolMode;
       if (Array.isArray(data.compactTools)) state.compactTools = data.compactTools;
       if (Array.isArray(data.fullDomains)) state.fullDomains = data.fullDomains;
+      if (Array.isArray(data.toolUsage)) state.toolUsage = data.toolUsage;
       if (data.tokenStats) state.tokenStats = data.tokenStats;
       state.pinDisplay = data.pinInfo?.active ? data.pinInfo.pin : "------";
       state.expiresAt = data.pinInfo?.expiresAt || 0;

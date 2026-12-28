@@ -92,7 +92,7 @@ export const PLUS_DOMAIN_SPECS = [
     executeOneLiner: "await parallel([() => sys.telemetry(), () => velo.windows()])",
     hostDomains: [],
     studioSubdomains: [],
-    simpleActions: ["run", "batch", "find", "inspect", "macro"],
+    simpleActions: ["run", "batch", "find", "inspect", "macro", "benchmark", "workflow"],
   },
   {
     name: "Guide",
@@ -106,6 +106,6 @@ export const PLUS_DOMAIN_SPECS = [
     executeOneLiner: "await debug.diagnostics({ limit: 10 })",
     hostDomains: [],
     studioSubdomains: [],
-    simpleActions: ["overview", "domains", "actions", "find", "inspect", "doctor", "recipes", "plugins", "traces"],
+    simpleActions: ["overview", "domains", "actions", "find", "inspect", "doctor", "recipes", "plugins", "traces", "capabilities"],
   },
 ];
