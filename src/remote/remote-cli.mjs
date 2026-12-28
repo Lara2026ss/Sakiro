@@ -155,9 +155,7 @@ function resolveEnvToolMode(opts) {
     opts.toolMode ||
     process.env.SAKIRO_REMOTE_TOOL_MODE ||
     process.env.ZULVAKO_REMOTE_TOOL_MODE ||
-    process.env.SAKIRO_TOOL_MODE ||
-    process.env.ZULVAKO_TOOL_MODE ||
-    "cloudflare"
+    "compact"
   );
 }
 
@@ -323,7 +321,12 @@ async function main() {
 
   const getMcpUrl = () => `${gw.getPublicBaseUrl()}/mcp`;
   const effMode = resolveEnvToolMode(opts);
-  const toolCountLabel = effMode === "cloudflare" ? "2 tools" : effMode === "full" ? "9 tools" : "4 tools";
+  const toolCountLabel =
+    effMode === "cloudflare"
+      ? "2 tools (search, execute)"
+      : effMode === "full"
+      ? "6 tools (Workspace, Shell, Machine, Browser, Runner, Guide)"
+      : "4 compact tools (Find, Run, Shell, Dispatch)";
 
   const renderCard = (clearScreen = false) => {
     if (opts.json) return;

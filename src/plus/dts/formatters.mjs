@@ -116,8 +116,13 @@ export function getActionMeta(plusKernel, domainName, actionName) {
   const simpleMap = SIMPLE_ACTIONS[domainName];
   if (simpleMap && simpleMap[actionName]) {
     const extraTags = [];
-    if (domainName === "Terminal" && actionName === "run") extraTags.push("shell", "powershell", "cmd", "git", "status", "npm", "node", "sh");
-    if (domainName === "Terminal" && actionName === "git_inspect") extraTags.push("git", "status", "diff", "branch", "repo");
+    if ((domainName === "Shell" || domainName === "Terminal") && (actionName === "exec" || actionName === "run")) extraTags.push("shell", "terminal", "powershell", "cmd", "git", "status", "npm", "node", "sh");
+    if ((domainName === "Shell" || domainName === "Terminal") && (actionName === "git" || actionName === "git_inspect")) extraTags.push("git", "status", "diff", "branch", "repo");
+    if (domainName === "Machine" && actionName === "vitals") extraTags.push("system", "telemetry", "cpu", "ram", "disk", "uptime");
+    if (domainName === "Browser" && actionName === "shot") extraTags.push("screenshot", "capture", "cdp", "browser", "web");
+    if (domainName === "Browser" && ["console", "network", "perf", "a11y", "storage", "emulate", "hover", "scroll", "press", "wait_for", "styles", "reload", "element_shot", "audit"].includes(actionName)) {
+      extraTags.push("devtools", "chrome", "cdp", "debug", "browser", actionName);
+    }
     if (domainName === "Workspace" && (actionName === "quick_read" || actionName === "quick_write")) extraTags.push("files", "archivo", "leer", "escribir");
     return {
       description: simpleMap[actionName].description || "",

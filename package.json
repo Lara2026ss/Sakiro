@@ -1,7 +1,7 @@
 {
   "name": "sakiro",
-  "version": "3.0.0",
-  "description": "Sakiro by Saniko — Unified Windows MCP Server with Cloudflare Code Mode (2-tool default), Streamable HTTP + OAuth 2.1, Velo (.NET 10 headless fast desktop engine), and 6 Core Domains.",
+  "version": "4.1.0",
+  "description": "Sakiro v4.1 by Saniko — Modern Windows MCP Server with 6 Domains (Workspace, Shell, Machine, Browser DevTools Pro, Runner, Guide), Compact 4-Tool Remote Mode, Streamable HTTP + OAuth 2.1, Velo (.NET 10), and SEP-1865 MCP App Dashboard.",
   "type": "module",
   "main": "server.mjs",
   "bin": {
@@ -37,11 +37,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Lara2026ss/Zulvako.git"
+    "url": "https://github.com/Lara2026ss/Sakiro.git"
   },
-  "homepage": "https://github.com/Lara2026ss/Zulvako#readme",
+  "homepage": "https://github.com/Lara2026ss/Sakiro#readme",
   "bugs": {
-    "url": "https://github.com/Lara2026ss/Zulvako/issues"
+    "url": "https://github.com/Lara2026ss/Sakiro/issues"
   },
   "keywords": [
     "mcp",

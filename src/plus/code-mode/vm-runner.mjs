@@ -378,12 +378,13 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
 
       if (kind === "browser") {
         const method = String(arg1 || "");
-        const actionName = `cdp_${method}`;
-        const preCheck = validateActionArgs(plusKernel, "Web", actionName, parsedArgs);
+        const browserMap = { targets: "tabs", screenshot: "shot", closeTab: "close_tab" };
+        const actionName = browserMap[method] || method;
+        const preCheck = validateActionArgs(plusKernel, "Browser", actionName, parsedArgs);
         if (!preCheck.ok) {
-          return JSON.stringify({ ok: false, success: false, domain: "Web", action: actionName, error: preCheck.error });
+          return JSON.stringify({ ok: false, success: false, domain: "Browser", action: actionName, error: preCheck.error });
         }
-        const res = await plusKernel.execute("Web", { action: actionName, args: parsedArgs }, execCtx);
+        const res = await plusKernel.execute("Browser", { action: actionName, args: parsedArgs }, execCtx);
         const vmRes = collectImagesFromEnvelope(res);
         return JSON.stringify(redactData(vmRes?.data ?? vmRes));
       }

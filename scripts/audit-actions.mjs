@@ -53,10 +53,10 @@ async function main() {
       // Simple & Pulse X actions
       for (const act of spec.simpleActions || []) {
         if (domainName === "Workspace" && VELO_ACTIONS[act]) {
-          record(act, "pulse_x", isValidHandler(VELO_ACTIONS[act].handler));
+          record(act, "velo", isValidHandler(VELO_ACTIONS[act].handler));
         } else if (SIMPLE_ACTIONS[domainName]?.[act]) {
           record(act, "simple", isValidHandler(SIMPLE_ACTIONS[domainName][act].handler));
-        } else if (domainName === "Code" || domainName === "Guide") {
+        } else if (domainName === "Runner" || domainName === "Code" || domainName === "Guide") {
           record(act, "builtin", true);
         } else {
           record(act, "simple_declared", false);

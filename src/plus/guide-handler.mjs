@@ -1,6 +1,6 @@
 /**
- * ZULVAKO — UNIFIED GUIDE & DOCTOR HANDLER
- * Replaces legacy host/src/domains/guide.mjs and studio/src/domains/guide-domain.mjs.
+ * SAKIRO v4.0 — UNIFIED GUIDE & DOCTOR HANDLER
+ * Live catalog, .d.ts search, executable recipes, diagnostics, plugins & auto-repair.
  */
 
 import fs from "node:fs";
@@ -23,31 +23,43 @@ import { searchCatalogDts } from "./dts/search-and-validate.mjs";
 const execFileAsync = promisify(execFile);
 
 const V7_TOPICS = {
-  execute: { domain: "Code", action: "execute", description: "Ejecuta JS async en sandbox node:vm con barrera real de realm, compilación VM cacheada, parallel/mapLimit/batch/sleep y fachadas para los 6 Mega-Dominios: desktop.*, pulse(), sh(), files.*, docs.*, browser.*, web.*, sys.*, debug.*, state.*, jobs.*, snippets.* y zulvako.<Dominio>.<accion>()." },
-  search: { domain: "Code", action: "search", description: "Índice invertido ultrarrápido (palabras clave + sinónimos ES/EN) sobre todas las acciones y helpers, devolviendo firmas TypeScript (.d.ts) y ejemplos ejecutables." },
-  describe: { domain: "Code", action: "describe", description: "Devuelve firmas TypeScript (.d.ts) granulares para un target ('Dominio', 'Dominio.accion') o lista targets[] con límite max_chars." },
-  snippet: { domain: "Code", action: "snippet", description: "Administra macros JS reutilizables (op: 'save' | 'list' | 'get' | 'run' | 'delete')." },
-  batch: { domain: "Code", action: "batch", description: "Ejecuta un arreglo de llamadas { domain, action, args } secuencialmente o en paralelo (también disponible como await batch(calls) dentro de execute)." },
-  pulse_x: { domain: "Workspace", action: "velo_run", description: "Motor nativo Windows .NET 10 headless (ShunX) con percepción semántica desktop.understand() (UIA + OCR fusionados) y ráfagas rápidas." },
-  understand: { domain: "Workspace", action: "velo_see", description: "Comprensión semántica total de Windows sin píxeles (await desktop.understand()): fusiona árbol UIA + Windows OCR + jerarquía espacial + estado de controles + readable_outline." },
-  warm_shell: { domain: "Terminal", action: "run", description: "Sesión PowerShell persistente pre-calentada por defecto (default_session ~25-80ms, aislamiento de cwd, UTF-8 garantizado y escape shell:'cold')." },
-  code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute) con acceso completo a los 6 Mega-Dominios." },
-  security_profile: { domain: "System", action: "get_environment_info", description: "Política Personal sin fricción por defecto (permite shutdown programado, ajustes de usuario y paquetes; bloquea solo riesgo catastrófico irreversible con código humano de 6 caracteres)." },
-  plugins: { domain: "Guide", action: "doctor", description: "Sistema de plugins ESM de usuario en ZULVAKO_PLUGINS_DIR o ~/.zulvako/plugins, integrados con _runWithSecurity y .d.ts." },
+  run: { domain: "Runner", action: "run", description: "Execute async JS in hardened node:vm sandbox with parallel/mapLimit/batch/sleep and facades for all 6 Sakiro domains: velo.*, sh(), files.*, docs.*, browser.*, web.*, sys.*, debug.*, state.*, jobs.*, snippets.*, sakiro.<Domain>.<action>()." },
+  execute: { domain: "Runner", action: "run", description: "Alias for Runner.run — execute async JS in hardened node:vm sandbox." },
+  find: { domain: "Runner", action: "find", description: "Inverted tokenized index (EN/ES synonyms) returning compact .d.ts signatures and examples." },
+  search: { domain: "Runner", action: "find", description: "Alias for Runner.find." },
+  inspect: { domain: "Runner", action: "inspect", description: "Returns granular .d.ts signatures for targets ('Domain', 'Domain.action')." },
+  describe: { domain: "Runner", action: "inspect", description: "Alias for Runner.inspect." },
+  macro: { domain: "Runner", action: "macro", description: "Manage reusable JS macros (op: 'save' | 'list' | 'get' | 'run' | 'delete')." },
+  batch: { domain: "Runner", action: "batch", description: "Execute an array of { domain, action, args } calls in parallel or sequence." },
+  velo: { domain: "Workspace", action: "velo_run", description: "Velo .NET 10 headless desktop engine: UIA+OCR perception, burst steps, capture, and recording." },
+  understand: { domain: "Workspace", action: "velo_see", description: "Zero-pixel semantic understanding merging UIA tree + Windows OCR + spatial hierarchy." },
+  shell: { domain: "Shell", action: "exec", description: "Pre-warmed persistent PowerShell session (~25-80ms, UTF-8, cwd isolation, shell:'cold' escape)." },
+  machine: { domain: "Machine", action: "vitals", description: "Windows host vitals, processes, services, clipboard, safe env, DPAPI vault & security policy." },
+  browser: { domain: "Browser", action: "status", description: "Isolated Chrome/Edge CDP automation + SSRF-guarded HTTP fetch & connectivity probe." },
+  plugins: { domain: "Guide", action: "plugins", description: "Hot-reloadable ESM user plugins integrated with _runWithSecurity and .d.ts catalog." },
 };
 
 export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
-  const act = action || "overview";
+  const rawAct = action || "overview";
+  const actMap = {
+    list_domains: "domains",
+    list_actions: "actions",
+    search: "find",
+    explain: "inspect",
+    diagnostics: "traces",
+    last_errors: "traces",
+  };
+  const act = actMap[rawAct] || rawAct;
   const allSpecs = [...plusKernel.domains.values()];
 
-  if (act === "overview" || act === "list_domains") {
+  if (act === "overview" || act === "domains") {
     const domains = allSpecs.map((s) => ({
       name: s.name,
       description: s.description,
       is_plugin: Boolean(s.isPlugin),
       total_actions: plusKernel._collectActionsForSpec(s).length,
       star_capabilities: s.starCapabilities || [],
-      execute_one_liner: s.executeOneLiner || `await zulvako.${s.name}.${(s.simpleActions || [])[0] || "status"}()`,
+      execute_one_liner: s.executeOneLiner || `await sakiro.${s.name}.${(s.simpleActions || [])[0] || "status"}()`,
       simple_actions: s.simpleActions || [],
       subdomains: [...(s.hostDomains || []), ...(s.studioSubdomains || [])],
     }));
@@ -59,15 +71,15 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
       data: {
         product: meta.productName,
         version: meta.version,
-        tool_mode_default: "cloudflare",
+        local_tool_mode: process.env.SAKIRO_TOOL_MODE || "full",
+        remote_tool_mode_default: "compact",
         cloudflare_tools: [...CLOUDFLARE_TOOL_NAMES],
         compact_tools: [...COMPACT_TOOL_NAMES],
-        tool_modes: ["cloudflare", "compact", "full"],
+        full_domains: allSpecs.filter((d) => !d.isPlugin).map((d) => d.name),
+        tool_modes: ["full", "compact", "cloudflare"],
         security_profile: getSecurityProfile(),
-        full_mode_env: "ZULVAKO_TOOL_MODE=full",
         code_mode_facades: [
-          "desktop (understand, see, ocr, captureScreen, hud, pastePrompt, mouse, keys, game, window)",
-          "pulse (burst UI steps)",
+          "velo / desktop (understand, fastDiff, see, ocr, captureScreen, hud, mouse, keys, window)",
           "sh (pre-warmed PowerShell, sh.exec, sh.git, sh.bg, sh.pipeline)",
           "files (readLines, patch, multiPatch, outline, grep, tree, applyAndCheck)",
           "docs (wordRead, wordCreate, pdfRead, pdfCreate, excelRead, excelWrite, csv)",
@@ -82,7 +94,7 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
     };
   }
 
-  if (act === "list_actions") {
+  if (act === "actions") {
     const target = params.domain || params.target;
     if (target && plusKernel.domains.has(target)) {
       const spec = plusKernel.domains.get(target);
@@ -100,7 +112,7 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
     return { ok: true, success: true, domain: "Guide", action: act, data: { actions_by_domain: all }, error: null };
   }
 
-  if (act === "search") {
+  if (act === "find") {
     const q = String(params.query || params.q || "").trim();
     const limit = Math.min(60, Math.max(1, Number(params.max_results || params.limit || 20)));
     const catalog = searchCatalogDts(plusKernel, q, { maxResults: limit, includeDts: params.include_dts !== false });
@@ -131,7 +143,7 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
     return { ok: true, success: true, domain: "Guide", action: act, data: { recipes: RECIPES }, error: null };
   }
 
-  if (act === "diagnostics" || act === "last_errors") {
+  if (act === "traces") {
     if (params.trace_id || params.id) {
       const tr = getTraceById(params.trace_id || params.id);
       if (!tr.ok) return { ok: false, success: false, domain: "Guide", action: act, error: tr.error };
@@ -144,7 +156,7 @@ export async function executeGuide(plusKernel, action, params = {}, meta = {}) {
       action: act,
       data: getDiagnostics({
         limit: params.limit,
-        only_errors: act === "last_errors" ? true : Boolean(params.only_errors),
+        only_errors: rawAct === "last_errors" ? true : Boolean(params.only_errors),
         min_duration_ms: params.min_duration_ms,
       }),
       error: null,
@@ -336,7 +348,7 @@ export default {
         version: meta.version,
         node: process.version,
         security_profile: getSecurityProfile(),
-        tool_mode_default: process.env.ZULVAKO_TOOL_MODE || "cloudflare",
+        tool_mode_default: process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full",
         host_domains: plusKernel.hostEngine.domains.size,
         studio_subdomains: plusKernel.studioKernel?.subdomains?.size || 0,
         compressed_domains: plusKernel.domains.size,
@@ -351,7 +363,7 @@ export default {
             ? { available: true, version: pwsh.version, path: pwsh.path }
             : { available: false, fallback: "powershell.exe 5.1" },
         },
-        pulse_x: cuStatus.data,
+        velo: cuStatus.data,
         fix_applied: params.fix === true,
         actions_taken: actionsTaken,
         repair_commands: repairCommands,
@@ -360,7 +372,7 @@ export default {
     };
   }
 
-  if (act === "explain" || params.operation || params.action_name || params.topic) {
+  if (act === "inspect" || params.operation || params.action_name || params.topic) {
     const opQuery = String(params.operation || params.action_name || params.topic || "").trim();
     const normalized = opQuery;
     if (V7_TOPICS[normalized.toLowerCase()]) {

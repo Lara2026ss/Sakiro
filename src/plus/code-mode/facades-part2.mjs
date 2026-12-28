@@ -408,6 +408,20 @@ export const VM_PREFIX_PART2 = `
       screenshot: (opts = {}) => invoke("browser", "screenshot", "", opts || {}),
       closeTab: (targetId, opts = {}) => invoke("browser", "closeTab", "", typeof targetId === "string" ? { target_id: targetId, ...(opts || {}) } : (targetId || {})),
       stop: (opts = {}) => invoke("browser", "stop", "", opts || {}),
+      console: (opts = {}) => invoke("browser", "console", "", opts || {}),
+      network: (opts = {}) => invoke("browser", "network", "", opts || {}),
+      perf: (opts = {}) => invoke("browser", "perf", "", opts || {}),
+      a11y: (opts = {}) => invoke("browser", "a11y", "", opts || {}),
+      storage: (opts = {}) => invoke("browser", "storage", "", opts || {}),
+      emulate: (opts = {}) => invoke("browser", "emulate", "", typeof opts === "string" ? { preset: opts } : (opts || {})),
+      hover: (opts = {}) => invoke("browser", "hover", "", typeof opts === "string" ? { selector: opts } : (opts || {})),
+      scroll: (opts = {}) => invoke("browser", "scroll", "", typeof opts === "string" ? { direction: opts } : (opts || {})),
+      press: (opts = {}) => invoke("browser", "press", "", typeof opts === "string" ? { key: opts } : (opts || {})),
+      waitFor: (opts = {}) => invoke("browser", "wait_for", "", typeof opts === "string" ? { selector: opts } : (opts || {})),
+      styles: (opts = {}) => invoke("browser", "styles", "", typeof opts === "string" ? { selector: opts } : (opts || {})),
+      reload: (opts = {}) => invoke("browser", "reload", "", opts || {}),
+      elementShot: (opts = {}) => invoke("browser", "element_shot", "", typeof opts === "string" ? { selector: opts } : (opts || {})),
+      audit: (opts = {}) => invoke("browser", "audit", "", opts || {}),
     };
 
     const console = {
@@ -465,8 +479,9 @@ export const VM_PREFIX_PART2 = `
       return invoke("batch", "run", "", { calls: list, ...(opts || {}) });
     };
     const session = {};
+    const sakiro = zulvako;
 
-    return async function runUserCode(zulvako, z, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch) {
+    return async function runUserCode(sakiro, zulvako, z, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch) {
       "use strict";\n`;
-export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch);
+export const VM_SUFFIX = `\n    }.bind(null, sakiro, zulvako, zulvako, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch);
   })`;

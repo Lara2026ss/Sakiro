@@ -1,11 +1,12 @@
 /**
- * ZULVAKO v5.0.0 — SIMPLE & ADVANCED COMPOSITE ACTIONS
- * High-level, ergonomic "quick_*" actions layered on top of Host Engine & Studio Kernel.
+ * SAKIRO v4.0 — MODERN COMPOSITE ACTIONS
+ * Fast, zero-bloat ergonomic actions layered on top of Host Engine & CDP bridge.
+ * Domains: Workspace, Shell, Machine, Browser.
  */
 
 import path from "node:path";
 import net from "node:net";
-import { CDP_ACTIONS } from "./cdp-bridge.mjs";
+import { CDP_ACTIONS, DEVTOOLS_ACTIONS } from "./cdp-bridge.mjs";
 
 function okEnvelope(domain, action, data) {
   return { ok: true, success: true, domain, action, operation: action, data, error: null };
@@ -15,13 +16,28 @@ function errEnvelope(domain, action, message, code = "EXECUTION_ERROR") {
   return { ok: false, success: false, domain, action, operation: action, data: null, error: { code, message } };
 }
 
+// Re-map CDP_ACTIONS cleanly into Browser domain names (short, intuitive, LLM-friendly)
+const BROWSER_CDP_ACTIONS = {
+  status: CDP_ACTIONS.cdp_status,
+  launch: CDP_ACTIONS.cdp_launch,
+  tabs: CDP_ACTIONS.cdp_targets,
+  open: CDP_ACTIONS.cdp_open,
+  dom: CDP_ACTIONS.cdp_dom,
+  click: CDP_ACTIONS.cdp_click,
+  fill: CDP_ACTIONS.cdp_fill,
+  eval: CDP_ACTIONS.cdp_eval,
+  shot: CDP_ACTIONS.cdp_screenshot,
+  close_tab: CDP_ACTIONS.cdp_closeTab,
+  stop: CDP_ACTIONS.cdp_stop,
+};
+
 export const SIMPLE_ACTIONS = {
   Workspace: {
-    quick_read: {
-      description: "Lee automáticamente texto/código, Word (.docx), Excel (.xlsx), PDF (.pdf) o CSV según la extensión.",
+    file_read: {
+      description: "Smart file reader: auto-detects text/code, .docx, .xlsx, .pdf, or .csv by extension.",
       handler: async ({ hostEngine }, params) => {
         const filePath = params.path || params.file_path || params.file;
-        if (!filePath) return errEnvelope("Workspace", "quick_read", "Falta el parámetro 'path'.", "INVALID_ARGUMENT");
+        if (!filePath) return errEnvelope("Workspace", "file_read", "Missing 'path'.", "INVALID_ARGUMENT");
         const ext = path.extname(String(filePath)).toLowerCase();
         if (ext === ".docx") return hostEngine.execute("Documents", { operation: "word_read", args: { path: filePath, ...params } });
         if (ext === ".xlsx" || ext === ".xls") return hostEngine.execute("Documents", { operation: "excel_read", args: { path: filePath, ...params } });
@@ -30,11 +46,11 @@ export const SIMPLE_ACTIONS = {
         return hostEngine.execute("Files", { operation: "read_text", args: { path: filePath, ...params } });
       },
     },
-    quick_write: {
-      description: "Escribe o crea archivos de texto/código, Word (.docx), Excel (.xlsx), PDF (.pdf) o CSV según la extensión.",
+    file_write: {
+      description: "Smart file writer: creates/writes text/code, .docx, .xlsx, .pdf, or .csv by extension.",
       handler: async ({ hostEngine }, params, ctx) => {
         const filePath = params.path || params.file_path || params.file;
-        if (!filePath) return errEnvelope("Workspace", "quick_write", "Falta el parámetro 'path'.", "INVALID_ARGUMENT");
+        if (!filePath) return errEnvelope("Workspace", "file_write", "Missing 'path'.", "INVALID_ARGUMENT");
         const ext = path.extname(String(filePath)).toLowerCase();
         const meta = ctx?.hostMeta || {};
         if (ext === ".docx") return hostEngine.execute("Documents", { operation: "word_create", args: { path: filePath, ...params }, ...meta });
@@ -44,49 +60,59 @@ export const SIMPLE_ACTIONS = {
         return hostEngine.execute("Files", { operation: "write_text", args: { path: filePath, ...params }, ...meta });
       },
     },
+    file_patch: {
+      description: "Atomic search-and-replace patch on a text/code file with automatic backup.",
+      handler: async ({ hostEngine }, params, ctx) => {
+        const filePath = params.path || params.file_path || params.file;
+        if (!filePath) return errEnvelope("Workspace", "file_patch", "Missing 'path'.", "INVALID_ARGUMENT");
+        return hostEngine.execute("Files", { operation: "patch_atomic", args: { path: filePath, ...params }, ...(ctx?.hostMeta || {}) });
+      },
+    },
+    file_tree: {
+      description: "Fast bounded directory tree snapshot.",
+      handler: async ({ hostEngine }, params) => {
+        const { path: p, dir, root, directory, max_depth, ...rest } = params || {};
+        const target = directory || p || dir || root || process.cwd();
+        return hostEngine.execute("Files", {
+          operation: "directory_tree",
+          args: { directory: target, ...(max_depth !== undefined ? { max_depth } : {}), ...rest },
+        });
+      },
+    },
+    file_search: {
+      description: "Fast content/filename search inside a workspace directory.",
+      handler: async ({ hostEngine }, params) => {
+        const { path: p, dir, root, directory, ...rest } = params || {};
+        const target = directory || p || dir || root || process.cwd();
+        return hostEngine.execute("Files", { operation: "search_fast", args: { directory: target, ...rest } });
+      },
+    },
   },
 
-  Terminal: {
-    run: {
-      description: "Ejecuta un comando en terminal (auto pwsh/5.1, o shell='cmd', sesión persistente, tail/grep, UTF-8).",
+  Shell: {
+    exec: {
+      description: "Run command in pre-warmed PowerShell (~25-80ms, UTF-8), cmd, or cold shell. Supports cwd, tail, grep, timeout_ms.",
       handler: async ({ hostEngine }, params, ctx) => {
         const command = params.command || params.cmd || params.script;
-        if (!command) return errEnvelope("Terminal", "run", "Falta el parámetro 'command'.", "INVALID_ARGUMENT");
+        if (!command) return errEnvelope("Shell", "exec", "Missing 'command' or 'cmd'.", "INVALID_ARGUMENT");
         const shell = String(params.shell || "auto").toLowerCase();
         const op = shell === "cmd" ? "run_cmd" : "run_powershell";
         const { cmd: _c, script: _sc, ...rest } = params;
-        const reason = params.reason || `Terminal.run: ${String(command).slice(0, 60)}`;
+        const reason = params.reason || `Shell.exec: ${String(command).slice(0, 60)}`;
         return hostEngine.execute("Shell", { operation: op, args: { command, reason, shell, ...rest }, ...(ctx?.hostMeta || {}) });
       },
     },
-    exec_file: {
-      description: "Vía rápida directa vía execFile sin interpolar shell (git, node, npm, dotnet, python).",
-      handler: async ({ hostEngine }, params, ctx) => {
-        if (!params.bin) return errEnvelope("Terminal", "exec_file", "Falta el parámetro 'bin'.", "INVALID_ARGUMENT");
-        const { argv, args: rawArgs, ...rest } = params;
-        const binArgs = Array.isArray(argv) ? argv : Array.isArray(rawArgs) ? rawArgs : [];
-        return hostEngine.execute("Shell", { operation: "exec_file", args: { ...rest, bin: params.bin, args: binArgs }, ...(ctx?.hostMeta || {}) });
-      },
-    },
-    list_sessions: {
-      description: "Lista las sesiones PowerShell persistentes activas.",
-      handler: async ({ hostEngine }) => hostEngine.execute("Shell", { operation: "list_sessions", args: {} }),
-    },
-    close_session: {
-      description: "Cierra una sesión PowerShell persistente o todas (all: true).",
-      handler: async ({ hostEngine }, params) => hostEngine.execute("Shell", { operation: "close_session", args: params || {} }),
-    },
-    run_bg: {
-      description: "Inicia un comando en segundo plano y devuelve su job_id para monitorear luego.",
+    bg: {
+      description: "Start a long-running command in the background and return its job_id.",
       handler: async ({ hostEngine }, params, ctx) => {
         const command = params.command || params.cmd;
-        if (!command) return errEnvelope("Terminal", "run_bg", "Falta el parámetro 'command'.", "INVALID_ARGUMENT");
-        const reason = params.reason || `Terminal.run_bg: ${String(command).slice(0, 60)}`;
+        if (!command) return errEnvelope("Shell", "bg", "Missing 'command' or 'cmd'.", "INVALID_ARGUMENT");
+        const reason = params.reason || `Shell.bg: ${String(command).slice(0, 60)}`;
         return hostEngine.execute("Shell", { operation: "run_background", args: { command, reason, ...params }, ...(ctx?.hostMeta || {}) });
       },
     },
-    job_status: {
-      description: "Lista jobs en segundo plano o consulta la salida de un job_id específico.",
+    jobs: {
+      description: "List background jobs or fetch logs/status for a specific job_id.",
       handler: async ({ hostEngine }, params) => {
         if (params.job_id || params.id) {
           return hostEngine.execute("Shell", { operation: "get_job_output", args: { job_id: params.job_id || params.id, ...params } });
@@ -94,19 +120,19 @@ export const SIMPLE_ACTIONS = {
         return hostEngine.execute("Shell", { operation: "list_jobs", args: params });
       },
     },
-    job_stop: {
-      description: "Detiene un job en segundo plano por job_id.",
+    stop: {
+      description: "Stop a background job by job_id.",
       handler: async ({ hostEngine }, params) => {
         const jobId = params.job_id || params.id;
-        if (!jobId) return errEnvelope("Terminal", "job_stop", "Falta 'job_id'.", "INVALID_ARGUMENT");
+        if (!jobId) return errEnvelope("Shell", "stop", "Missing 'job_id'.", "INVALID_ARGUMENT");
         return hostEngine.execute("Shell", { operation: "stop_job", args: { job_id: jobId } });
       },
     },
-    run_pipeline: {
-      description: "Ejecuta una secuencia de pasos de terminal (steps: [{command, cwd?, continue_on_error?}]) y devuelve resumen por paso.",
+    pipeline: {
+      description: "Run an ordered list of shell commands (steps: [{ command, cwd?, continue_on_error? }]) with per-step summary.",
       handler: async ({ hostEngine }, params, ctx) => {
         const steps = Array.isArray(params.steps) ? params.steps : [];
-        if (steps.length === 0) return errEnvelope("Terminal", "run_pipeline", "Falta array 'steps' con al menos 1 comando.", "INVALID_ARGUMENT");
+        if (steps.length === 0) return errEnvelope("Shell", "pipeline", "Missing non-empty 'steps' array.", "INVALID_ARGUMENT");
         const results = [];
         let allOk = true;
         const meta = ctx?.hostMeta || {};
@@ -117,7 +143,7 @@ export const SIMPLE_ACTIONS = {
             operation: op,
             args: {
               command: step.command,
-              reason: step.reason || params.reason || `Terminal.run_pipeline step ${i + 1}`,
+              reason: step.reason || params.reason || `Shell.pipeline step ${i + 1}`,
               cwd: step.cwd || params.cwd,
               timeout_sec: step.timeout_sec || params.timeout_sec,
             },
@@ -130,12 +156,20 @@ export const SIMPLE_ACTIONS = {
           }
         }
         return allOk
-          ? okEnvelope("Terminal", "run_pipeline", { steps_completed: results.length, total_steps: steps.length, results })
-          : { ok: false, success: false, domain: "Terminal", action: "run_pipeline", operation: "run_pipeline", data: { steps_completed: results.length, total_steps: steps.length, results }, error: { code: "PIPELINE_FAILED", message: "Uno o más pasos del pipeline fallaron." } };
+          ? okEnvelope("Shell", "pipeline", { steps_completed: results.length, total_steps: steps.length, results })
+          : {
+              ok: false,
+              success: false,
+              domain: "Shell",
+              action: "pipeline",
+              operation: "pipeline",
+              data: { steps_completed: results.length, total_steps: steps.length, results },
+              error: { code: "PIPELINE_FAILED", message: "One or more pipeline steps failed." },
+            };
       },
     },
-    git_inspect: {
-      description: "Inspecciona estado del repositorio Git y vista previa del diff en una sola acción.",
+    git: {
+      description: "Inspect Git repo status and diff preview in a single parallel call.",
       handler: async ({ hostEngine }, params, ctx) => {
         const repoPath = params.repo_path || params.cwd || params.path || process.cwd();
         const meta = ctx?.hostMeta || {};
@@ -143,35 +177,103 @@ export const SIMPLE_ACTIONS = {
           hostEngine.execute("Dev", { operation: "inspect_git_repo", args: { repo_path: repoPath }, ...meta }),
           hostEngine.execute("Dev", { operation: "git_diff_preview", args: { repo_path: repoPath, staged: Boolean(params.staged) }, ...meta }),
         ]);
-        return okEnvelope("Terminal", "git_inspect", {
+        return okEnvelope("Shell", "git", {
           repo: statusRes.ok ? statusRes.data : statusRes.error,
           diff: diffRes.ok ? diffRes.data : diffRes.error,
         });
       },
     },
-    project_check: {
-      description: "Detecta toolchains del proyecto y ejecuta pruebas o linter automáticamente.",
+    check: {
+      description: "Detect installed toolchains and run project tests/linter in 1 call.",
       handler: async ({ hostEngine }, params, ctx) => {
         const projectPath = params.project_path || params.cwd || params.path || process.cwd();
         const meta = ctx?.hostMeta || {};
-        const tc = await hostEngine.execute("Dev", { operation: "detect_toolchains", args: {}, ...meta });
-        const testRes = await hostEngine.execute("Dev", {
-          operation: "run_tests_or_linter",
-          args: { project_path: projectPath, command: params.command },
-          ...meta,
-        });
-        return okEnvelope("Terminal", "project_check", {
+        const [tc, testRes] = await Promise.all([
+          hostEngine.execute("Dev", { operation: "detect_toolchains", args: {}, ...meta }),
+          hostEngine.execute("Dev", {
+            operation: "run_tests_or_linter",
+            args: { project_path: projectPath, command: params.command },
+            ...meta,
+          }),
+        ]);
+        return okEnvelope("Shell", "check", {
           toolchains: tc.ok ? tc.data : tc.error,
           check: testRes.ok ? testRes.data : testRes.error,
         });
       },
     },
+    sessions: {
+      description: "List active persistent PowerShell sessions.",
+      handler: async ({ hostEngine }) => hostEngine.execute("Shell", { operation: "list_sessions", args: {} }),
+    },
+    close_session: {
+      description: "Close one persistent PowerShell session or all (all: true).",
+      handler: async ({ hostEngine }, params) => hostEngine.execute("Shell", { operation: "close_session", args: params || {} }),
+    },
   },
 
-  Web: {
-    ...CDP_ACTIONS,
-    test_connection: {
-      description: "Prueba rápida de conectividad TCP o HTTP/HTTPS (url o host+port) devolviendo latencia en ms y estado.",
+  Machine: {
+    vitals: {
+      description: "Fast live Windows telemetry (CPU, RAM, disks, uptime, host summary).",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "get_telemetry", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    procs: {
+      description: "List running Windows processes (supports optional filter/sort/limit).",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "list_processes", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    kill: {
+      description: "Terminate a process by pid or name.",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "terminate_process", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    clip_get: {
+      description: "Read current Windows clipboard text.",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "get_clipboard", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    clip_set: {
+      description: "Write text to Windows clipboard.",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "set_clipboard", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    env: {
+      description: "Inspect sanitized host environment info (OS, runtime, safe vars).",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("System", { operation: "get_environment_info", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    security: {
+      description: "Inspect active security policy, approval mode, and command rules.",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("Security", { operation: "policy_status", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    audit: {
+      description: "Verify SHA-256 audit log chain integrity and fetch recent entries.",
+      handler: async ({ hostEngine }, params, ctx) => {
+        const meta = ctx?.hostMeta || {};
+        const [integrity, recent] = await Promise.all([
+          hostEngine.execute("Security", { operation: "verify_audit_integrity", args: {}, ...meta }),
+          hostEngine.execute("Security", { operation: "read_audit_log", args: { limit: params.limit || 20 }, ...meta }),
+        ]);
+        return okEnvelope("Machine", "audit", {
+          integrity: integrity.ok ? integrity.data : integrity.error,
+          entries: recent.ok ? recent.data : recent.error,
+        });
+      },
+    },
+  },
+
+  Browser: {
+    ...BROWSER_CDP_ACTIONS,
+    ...DEVTOOLS_ACTIONS,
+    fetch: {
+      description: "SSRF-guarded HTTP/HTTPS request diagnostic with status, headers, and timing.",
+      handler: async ({ hostEngine }, params, ctx) =>
+        hostEngine.execute("Network", { operation: "http_diagnose", args: params || {}, ...(ctx?.hostMeta || {}) }),
+    },
+    probe: {
+      description: "Fast TCP or HTTP/HTTPS connectivity check (url or host+port) returning latency_ms and status.",
       handler: async (_engines, params) => {
         const started = Date.now();
         if (params.url) {
@@ -180,7 +282,7 @@ export const SIMPLE_ACTIONS = {
           timer.unref?.();
           try {
             const res = await fetch(params.url, { method: params.method || "HEAD", signal: ctrl.signal });
-            return okEnvelope("Web", "test_connection", {
+            return okEnvelope("Browser", "probe", {
               type: "http",
               url: params.url,
               reachable: true,
@@ -189,7 +291,7 @@ export const SIMPLE_ACTIONS = {
               latency_ms: Date.now() - started,
             });
           } catch (err) {
-            return okEnvelope("Web", "test_connection", {
+            return okEnvelope("Browser", "probe", {
               type: "http",
               url: params.url,
               reachable: false,
@@ -203,7 +305,7 @@ export const SIMPLE_ACTIONS = {
         const host = params.host || "127.0.0.1";
         const port = Number(params.port);
         if (!Number.isFinite(port) || port < 1 || port > 65535) {
-          return errEnvelope("Web", "test_connection", "Proporciona 'url' o 'host' + 'port' válidos.", "INVALID_ARGUMENT");
+          return errEnvelope("Browser", "probe", "Provide valid 'url' or 'host' + 'port'.", "INVALID_ARGUMENT");
         }
         const timeoutMs = Math.min(Number(params.timeout_ms || 3000), 30_000);
         return new Promise((resolve) => {
@@ -213,7 +315,7 @@ export const SIMPLE_ACTIONS = {
             if (done) return;
             done = true;
             sock.destroy();
-            resolve(okEnvelope("Web", "test_connection", { type: "tcp", host, port, reachable, error, latency_ms: Date.now() - started }));
+            resolve(okEnvelope("Browser", "probe", { type: "tcp", host, port, reachable, error, latency_ms: Date.now() - started }));
           };
           sock.setTimeout(timeoutMs);
           sock.once("connect", () => finish(true));

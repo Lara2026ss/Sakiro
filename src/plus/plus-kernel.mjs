@@ -1,9 +1,10 @@
 import { collectActionsForSpec, buildToolsList } from "./kernel/tool-schemas.mjs";
 import { executeKernelTool } from "./kernel/executor.mjs";
 /**
- * SAKIRO (by Saniko) — UNIFIED KERNEL
- * Cloudflare Code Mode 2-tool default (SAKIRO_TOOL_MODE || ZULVAKO_TOOL_MODE = "cloudflare"),
- * with opt-in `compact` (4 tools: Search, Code, Terminal, Plus) and `full` (9 Mega-Domains + user plugins).
+ * SAKIRO v4.0 (by Saniko) — UNIFIED KERNEL
+ * 6 modern domains: Workspace, Shell, Machine, Browser, Runner, Guide.
+ * Local default: `full` (6 tools). Remote default: `compact` (4 tools: Find, Run, Shell, Dispatch).
+ * Opt-in `cloudflare` (2 tools: search, execute).
  */
 
 import fs from "node:fs";

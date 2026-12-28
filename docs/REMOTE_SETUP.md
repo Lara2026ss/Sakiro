@@ -1,6 +1,6 @@
 # Sakiro Remote Setup Guide (Streamable HTTP + OAuth 2.1)
 
-Sakiro (by Saniko) `v2.0.0` includes a production **Streamable HTTP + OAuth 2.1** remote gateway (`src/remote/`) designed for connecting mobile and web MCP clients—such as **Gemini App (iPhone & Web)**—safely to your Windows workstation without exposing local control planes.
+Sakiro (by Saniko) `v4.1.0` includes a production **Streamable HTTP + OAuth 2.1** remote gateway (`src/remote/`) designed for connecting mobile and web MCP clients—such as **Gemini App (iPhone & Web)**—safely to your Windows workstation without exposing local control planes.
 
 All verbose HTTP/MCP/tunnel/debug logs are routed strictly to rotating `%LOCALAPPDATA%\SakiroHost\logs\remote.log` (`2 MB` max, keeping `.1`, `.2`, and `.3` backups). The terminal shows a clean 7-line minimalist Clack-style view with 4 essential hotkeys (`P` pause/resume, `C` copy URL, `U` open `/ui`, `Q` quit).
 
@@ -33,7 +33,7 @@ node bin/sakiro.mjs remote --check-only
 ## 3. Starting the Remote Gateway
 
 ```bash
-# Default: balanced policy, cloudflare 2-tool mode, auto-detected tunnel
+# Default: balanced policy, compact 4-tool mode (Find, Run, Shell, Dispatch), auto-detected tunnel
 npm run remote
 ```
 
@@ -47,7 +47,7 @@ npm run remote
 | `--port <N\|auto>` | `8765` | Local loopback port (or `auto` for ephemeral port) |
 | `--public-url <url>` | *(tunnel)* | Override external HTTPS URL when using a custom reverse proxy |
 | `--policy <level>` | `balanced` | Remote security policy: `readonly`, `balanced`, or `full` |
-| `--tool-mode <mode>` | `cloudflare` | MCP tool surface exposed remotely: `cloudflare`, `compact`, or `full` |
+| `--tool-mode <mode>` | `compact` | MCP tool surface exposed remotely: `compact` (4 tools), `cloudflare` (2 tools), or `full` (6 domains) |
 | `--tray` | `false` | Integrate status with desktop tray |
 | `--new-pin` | `false` | Force-rotate the 6-digit pairing PIN on startup |
 | `--json` | `false` | Emit machine-readable JSON status output |

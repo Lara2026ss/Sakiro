@@ -1,178 +1,180 @@
-import { CLOUDFLARE_TOOL_NAMES, COMPACT_TOOL_NAMES } from "../domain-specs.mjs";
-import { getSecurityProfile } from "../../../host/src/security/index.mjs";
+/**
+ * SAKIRO v4.0 — LLM-OPTIMIZED TOOL SCHEMA BUILDER
+ * Modes:
+ *   - `full`       (6 tools): Workspace, Shell, Machine, Browser, Runner, Guide (local default in Antigravity)
+ *   - `compact`    (4 tools): Find, Run, Shell, Dispatch (default in Remote Mode & shown on dashboard)
+ *   - `cloudflare` (2 tools): search, execute (ultra-minimal opt-in)
+ */
 
 export function collectActionsForSpec(kernel, spec) {
-    const actions = new Set(spec.simpleActions || []);
-    for (const hName of spec.hostDomains || []) {
-      const hd = kernel.hostEngine.domains.get(hName);
-      if (!hd) continue;
-      for (const op of hd.operations.keys()) {
-        actions.add(op);
-      }
+  const actions = new Set(spec.simpleActions || []);
+  for (const hName of spec.hostDomains || []) {
+    const hd = kernel.hostEngine.domains.get(hName);
+    if (!hd) continue;
+    for (const op of hd.operations.keys()) {
+      actions.add(op);
     }
-    for (const sName of spec.studioSubdomains || []) {
-      const sd = kernel.studioKernel?.subdomains?.get(sName);
-      if (!sd) continue;
-      for (const op of sd.opsList) {
-        actions.add(`${sName}.${op}`);
-      }
-    }
-    return [...actions];
   }
+  for (const sName of spec.studioSubdomains || []) {
+    const sd = kernel.studioKernel?.subdomains?.get(sName);
+    if (!sd) continue;
+    for (const op of sd.opsList) {
+      actions.add(`${sName}.${op}`);
+    }
+  }
+  return [...actions];
+}
 
 export function buildToolsList(kernel, options = {}) {
-    const mode = String(options.mode || process.env.ZULVAKO_TOOL_MODE || "cloudflare").toLowerCase();
+  const mode = String(
+    options.mode || process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "full"
+  ).toLowerCase();
 
-    if (mode === "cloudflare") {
-      return [
-        {
-          name: "search",
-          description: "Busca acciones en los 6 dominios (velo/desktop, terminal, files, docs, browser, system) y devuelve firmas .d.ts.",
-          inputSchema: {
-            type: "object",
-            properties: {
-              query: { type: "string" },
-              limit: { type: "number" },
-              include_dts: { type: "boolean" },
-              max_chars: { type: "number" },
-            },
-          },
-        },
-        {
-          name: "execute",
-          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): velo.* (alias desktop.*), sh(), files.*, docs.*, browser.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
-          inputSchema: {
-            type: "object",
-            required: ["code"],
-            properties: {
-              code: { type: "string" },
-              session_id: { type: "string" },
-              timeout_ms: { type: "number" },
-              max_calls: { type: "number" },
-              max_output_chars: { type: "number" },
-              compact: { type: "boolean" },
-            },
-          },
-        },
-      ];
-    }
-
-    if (mode === "compact") {
-      return [
-        {
-          name: "Search",
-          description: "Búsqueda tokenizada ES/EN + firmas .d.ts compactas + ejemplos sobre todas las acciones de los 9 Mega-Dominios, helpers y recetas.",
-          inputSchema: {
-            type: "object",
-            properties: {
-              query: { type: "string", description: "Palabras clave ES/EN (ej. 'understand windows', 'blender hd', 'editar video')." },
-              limit: { type: "number" },
-              include_dts: { type: "boolean" },
-              max_chars: { type: "number" },
-            },
-          },
-        },
-        {
-          name: "Code",
-          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, velo.*/desktop.*, files.*, docs.*, browser.*, state.*, jobs.*.",
-          inputSchema: {
-            type: "object",
-            required: ["code"],
-            properties: {
-              code: { type: "string", description: "Bloque JS async a ejecutar." },
-              timeout_ms: { type: "number" },
-              max_calls: { type: "number" },
-              max_output_chars: { type: "number" },
-              session_id: { type: "string" },
-              compact: { type: "boolean" },
-            },
-          },
-        },
-        {
-          name: "Terminal",
-          description: "Terminal Windows local (PowerShell pre-calentada / cmd / jobs). Usala para el PC del usuario; si la tarea es aislada en tu propio sandbox Linux, puedes usar tu terminal nativa.",
-          inputSchema: {
-            type: "object",
-            properties: {
-              action: {
-                type: "string",
-                enum: ["run", "exec_file", "session", "bg", "list_sessions", "close_session", "job_status", "job_logs", "job_kill"],
-              },
-              cmd: { type: "string", description: "Comando a ejecutar en Windows." },
-              args: { type: "array", items: { type: "string" } },
-              cwd: { type: "string" },
-              session_id: { type: "string" },
-              shell: { type: "string", description: "'auto' | 'cold' | 'pwsh' | 'powershell' | 'cmd'." },
-              tail: { type: "number" },
-              timeout_ms: { type: "number" },
-              dry_run: { type: "boolean" },
-            },
-          },
-        },
-        {
-          name: "Plus",
-          description: "Despachador directo a cualquiera de los 6 Mega-Dominios (Workspace, Terminal, System, Web, Code, Guide) sin envolverlo en JS de Code.",
-          inputSchema: {
-            type: "object",
-            required: ["domain", "action"],
-            properties: {
-              domain: { type: "string", description: "Workspace | Terminal | System | Web | Code | Guide." },
-              action: { type: "string", description: "Acción exacta dentro del dominio." },
-              args: { type: "object", additionalProperties: true },
-              dry_run: { type: "boolean" },
-            },
-          },
-        },
-      ];
-    }
-
-    const allSpecs = [...kernel.domains.values()];
-    const specs = allSpecs;
-
-    return specs.map((spec) => {
-
-      const allActions = collectActionsForSpec(kernel, spec);
-      const sample = allActions.slice(0, 18).join(", ");
-      const properties = {
-        action: {
-          type: "string",
-          description: `Acción a ejecutar en ${spec.name} (${allActions.length} disponibles). Ejemplos: ${sample}${allActions.length > 18 ? "..." : ""}. Usa Guide(action='list_actions', domain='${spec.name}') para ver todas.`,
-        },
-        operation: {
-          type: "string",
-          description: "Alias de interoperabilidad para 'action'.",
-        },
-        subtool: {
-          type: "string",
-          description: `Opcional: sub-dominio específico dentro de ${spec.name} (${[...(spec.hostDomains || []), ...(spec.studioSubdomains || [])].join(", ")}).`,
-        },
-        args: {
-          type: "object",
-          additionalProperties: true,
-          description: "Parámetros de la acción (también se aceptan parámetros planos en el nivel raíz).",
-        },
-        dry_run: {
-          type: "boolean",
-          default: false,
-          description: "Opcional: simula la acción sin mutar el sistema (aplica a dominios de Host).",
-        },
-      };
-
-      if (spec.includeStudioRoutingParams) {
-        properties.sessionId = { type: "string", description: "Opcional: ID de sesión Roblox Studio." };
-        properties.datamodelType = { type: "string", enum: ["Edit", "Server", "Client"] };
-        properties.timeoutMs = { type: "number", description: "Timeout personalizado en ms." };
-      }
-
-      return {
-        name: spec.name,
-        description: `${spec.description} (${allActions.length} acciones).`,
+  if (mode === "cloudflare") {
+    return [
+      {
+        name: "search",
+        description: "Search actions across all 6 Sakiro domains (Workspace, Shell, Machine, Browser, Runner, Guide) and return compact .d.ts signatures.",
         inputSchema: {
           type: "object",
-          additionalProperties: true,
-          properties,
+          properties: {
+            query: { type: "string", description: "Keywords in EN/ES." },
+            limit: { type: "number" },
+            include_dts: { type: "boolean" },
+            max_chars: { type: "number" },
+          },
         },
-      };
-    });
+      },
+      {
+        name: "execute",
+        description: "Run multi-step async JS in sandboxed node:vm with velo.*, sh(), files.*, docs.*, browser.*, sys.*, web.*, parallel(), batch(), state.*, jobs.*.",
+        inputSchema: {
+          type: "object",
+          required: ["code"],
+          properties: {
+            code: { type: "string" },
+            session_id: { type: "string" },
+            timeout_ms: { type: "number" },
+            max_calls: { type: "number" },
+            max_output_chars: { type: "number" },
+            compact: { type: "boolean" },
+          },
+        },
+      },
+    ];
   }
 
+  if (mode === "compact") {
+    return [
+      {
+        name: "Find",
+        description: "Tokenized EN/ES search + compact .d.ts signatures across all 6 Sakiro domains (Workspace, Shell, Machine, Browser, Runner, Guide).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Keywords (e.g. 'velo ocr', 'git diff', 'vitals', 'browser shot')." },
+            limit: { type: "number" },
+            include_dts: { type: "boolean" },
+            max_chars: { type: "number" },
+          },
+        },
+      },
+      {
+        name: "Run",
+        description: "Sandboxed async JS orchestrator (compact: true saves tokens) with velo.*, sh(), files.*, docs.*, browser.*, sys.*, parallel(), batch(), state.*, jobs.*.",
+        inputSchema: {
+          type: "object",
+          required: ["code"],
+          properties: {
+            code: { type: "string", description: "Async JS block to execute." },
+            timeout_ms: { type: "number" },
+            max_calls: { type: "number" },
+            max_output_chars: { type: "number" },
+            session_id: { type: "string" },
+            compact: { type: "boolean" },
+          },
+        },
+      },
+      {
+        name: "Shell",
+        description: "Fast Windows PowerShell (pre-warmed ~25-80ms, UTF-8), shell-less exec_file, or async background jobs.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            action: {
+              type: "string",
+              enum: ["exec", "exec_file", "bg", "jobs", "stop", "pipeline", "git", "check", "sessions", "close_session"],
+            },
+            cmd: { type: "string", description: "Command to run on Windows." },
+            args: { type: "array", items: { type: "string" } },
+            cwd: { type: "string" },
+            session_id: { type: "string" },
+            shell: { type: "string", description: "'auto' | 'cold' | 'pwsh' | 'powershell' | 'cmd'." },
+            tail: { type: "number" },
+            timeout_ms: { type: "number" },
+            dry_run: { type: "boolean" },
+          },
+        },
+      },
+      {
+        name: "Dispatch",
+        description: "Direct router to any of the 6 Sakiro domains: Workspace | Shell | Machine | Browser | Runner | Guide.",
+        inputSchema: {
+          type: "object",
+          required: ["domain", "action"],
+          properties: {
+            domain: {
+              type: "string",
+              enum: ["Workspace", "Shell", "Machine", "Browser", "Runner", "Guide"],
+              description: "Target Sakiro domain.",
+            },
+            action: { type: "string", description: "Action name inside the domain." },
+            args: { type: "object", additionalProperties: true },
+            dry_run: { type: "boolean" },
+          },
+        },
+      },
+    ];
+  }
+
+  // Full 6-domain mode
+  const specs = [...kernel.domains.values()];
+  return specs.map((spec) => {
+    const allActions = collectActionsForSpec(kernel, spec);
+    const sample = allActions.slice(0, 14).join(", ");
+    const subtools = [...(spec.hostDomains || []), ...(spec.studioSubdomains || [])];
+
+    const properties = {
+      action: {
+        type: "string",
+        description: `Action in ${spec.name} (${allActions.length} total): ${sample}${allActions.length > 14 ? "..." : ""}.`,
+      },
+      args: {
+        type: "object",
+        additionalProperties: true,
+        description: "Action parameters (flat root params also accepted).",
+      },
+      dry_run: {
+        type: "boolean",
+        description: "Simulate without mutating state (host actions).",
+      },
+    };
+
+    if (subtools.length > 0) {
+      properties.subtool = {
+        type: "string",
+        description: `Optional subtool: ${subtools.join(", ")}.`,
+      };
+    }
+
+    return {
+      name: spec.name,
+      description: `${spec.description} (${allActions.length} actions).`,
+      inputSchema: {
+        type: "object",
+        additionalProperties: true,
+        properties,
+      },
+    };
+  });
+}

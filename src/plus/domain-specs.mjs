@@ -1,23 +1,35 @@
 /**
- * SAKIRO v3.0 — CANONICAL 6-DOMAIN ARCHITECTURE
- * Clean, zero-bloat domains: Workspace (Velo + Files/Docs), Terminal, System, Web (CDP), Code, Guide.
+ * SAKIRO v4.0 — CANONICAL 6-DOMAIN ARCHITECTURE
+ * Renamed & streamlined for maximum LLM efficiency, speed, and zero bloat.
+ * Kept exact names: Workspace & Guide.
+ * Renamed: Terminal -> Shell, System -> Machine, Web -> Browser, Code -> Runner.
  */
 
 import { SIMPLE_ACTIONS } from "./simple-actions.mjs";
 import { VELO_ACTIONS } from "./velo-domain.mjs";
 
 export const CLOUDFLARE_TOOL_NAMES = new Set(["search", "execute"]);
-export const COMPACT_TOOL_NAMES = new Set(["Search", "Code", "Terminal", "Plus"]);
+export const COMPACT_TOOL_NAMES = new Set(["Find", "Run", "Shell", "Dispatch"]);
+
+/** Silent backward-compatible aliases for internal callers & legacy tests. */
+export const LEGACY_DOMAIN_ALIASES = Object.freeze({
+  Terminal: "Shell",
+  System: "Machine",
+  Web: "Browser",
+  Code: "Runner",
+  Plus: "Dispatch",
+  Search: "Find",
+});
 
 export const PLUS_DOMAIN_SPECS = [
   {
     name: "Workspace",
     description:
-      "Motor de escritorio Velo (.NET 10 headless, más rápido que Skydive: velo_run, velo_see, velo_act, velo_record, velo_service; UIA+OCR sin píxeles, actAndWait y ráfagas en 1 turno), edición quirúrgica de archivos (files.*) y documentos Office/PDF (docs.*).",
+      "Desktop automation (Velo .NET 10 headless: UIA+OCR, burst steps, capture, record), surgical file I/O & patching, Office/PDF/CSV docs, and window control.",
     starCapabilities: [
-      "velo.understand() / velo.fastDiff() — Percepción semántica UIA+OCR con refs @N y diff incremental",
-      "velo.run(steps) / velo.actAndWait(action) / velo.clickAndVerify(target) — Ráfagas y verificación visual en 1 turno",
-      "files.{readLines,patch,multiPatch,outline,grep,tree} + docs.{wordRead,wordCreate,pdfRead,pdfCreate,excelRead,excelWrite}",
+      "velo.understand() / velo.fastDiff() — Zero-pixel UIA+OCR perception with @N refs & incremental diff",
+      "velo.run(steps) / velo.actAndWait(action) — Single-turn burst automation with verification",
+      "file_read, file_write, file_patch, file_tree, file_search + Office/PDF/CSV docs",
     ],
     executeOneLiner: 'await velo.understand({ scope: "foreground", include_ocr: true })',
     hostDomains: ["Files", "Documents", "WindowControl"],
@@ -25,76 +37,75 @@ export const PLUS_DOMAIN_SPECS = [
     simpleActions: [...Object.keys(SIMPLE_ACTIONS.Workspace), ...Object.keys(VELO_ACTIONS)],
   },
   {
-    name: "Terminal",
+    name: "Shell",
     description:
-      "Terminal PowerShell pre-calentada (~25-80ms, UTF-8 garantizado), execFile directo sin shell, jobs en segundo plano, pipelines multi-paso e inspección Git/proyecto.",
+      "Pre-warmed PowerShell (~25-80ms, UTF-8), shell-less execFile, async background jobs, multi-step pipelines, Git & project checks.",
     starCapabilities: [
-      "sh(cmd, { cwd?, tail?, grep?, shell?: 'auto'|'cold' }) — PowerShell persistente pre-calentado",
-      "sh.exec(bin, args) / sh.git(op, args) — Ejecución directa execFile ultrarrápida",
-      "sh.bg(cmd) + jobs.{status,logs,stop} — Trabajos largos asincrónicos",
-      "Terminal.git_inspect / project_check — Estado Git + diff y validación en 1 llamada",
+      "sh(cmd, { cwd?, tail?, grep?, shell?: 'auto'|'cold' }) — Persistent pre-warmed PowerShell",
+      "sh.exec(bin, args) / sh.git(op, args) — Direct shell-less execFile",
+      "bg(cmd) + jobs / stop — Async background job management",
+      "git / check / pipeline — Fast repository & test verification in 1 call",
     ],
     executeOneLiner: 'await sh("git status --short")',
     hostDomains: ["Shell", "Dev"],
     studioSubdomains: [],
-    simpleActions: Object.keys(SIMPLE_ACTIONS.Terminal).filter(
-      (a) => a !== "exec_file" && a !== "list_sessions" && a !== "close_session"
-    ),
+    simpleActions: Object.keys(SIMPLE_ACTIONS.Shell).filter((a) => a !== "close_session"),
   },
   {
-    name: "System",
+    name: "Machine",
     description:
-      "Telemetría del equipo Windows (CPU, RAM, discos, procesos, servicios), portapapeles, entorno, bóveda DPAPI, política de seguridad y PSeInt.",
+      "Windows host vitals (CPU/RAM/disks/uptime), processes, services, clipboard, safe env, DPAPI vault, security policy & audit log integrity.",
     starCapabilities: [
-      "sys.telemetry() / sys.processes() / sys.services(filter) — Diagnóstico vivo de Windows",
-      "sys.clipboard() / sys.env() — Portapapeles y variables seguras",
-      "sys.lastErrors() — Últimos fallos capturados en el Flight Recorder",
+      "vitals / procs / kill — Live Windows diagnostics & process control",
+      "clip_get / clip_set / env — Clipboard & safe environment variables",
+      "security / audit — Policy status, DPAPI vault & SHA-256 audit verification",
     ],
     executeOneLiner: "await sys.telemetry()",
     hostDomains: ["System", "Security", "Services"],
     studioSubdomains: [],
-    simpleActions: [],
+    simpleActions: Object.keys(SIMPLE_ACTIONS.Machine),
   },
   {
-    name: "Web",
+    name: "Browser",
     description:
-      "Automatización nativa de Chrome/Edge vía CDP en perfil aislado (browser.* / cdp_*), peticiones HTTP protegidas contra SSRF, conectividad y DNS.",
+      "Chrome DevTools-grade browser automation (zero Playwright/Puppeteer): DOM/Shadow DOM control, console, network, perf/Web Vitals, a11y tree, storage, device emulation, styles, wait_for, element_shot, one-shot audit, plus SSRF-safe HTTP & DNS.",
     starCapabilities: [
-      "browser.launch({ browser: 'chrome' }) -> browser.open(url) -> browser.dom() -> browser.click/fill()",
-      "browser.screenshot() — Captura real del viewport vía CDP con entrega _mcp_images",
-      "web.fetch(url) / web.dnsResolve(host) / web.testConnection(url)",
+      "launch -> open(url) -> dom() / click / fill / hover / scroll / press / wait_for",
+      "console / network / perf / a11y / styles / storage / emulate — Full Chrome DevTools mode",
+      "audit() — One-shot Web Vitals + A11y + Console + Network + SEO report",
+      "shot / element_shot / fetch / probe / dns_resolve / hosts",
     ],
     executeOneLiner: 'await browser.open("https://example.com")',
     hostDomains: ["Network", "Hosts"],
     studioSubdomains: [],
-    simpleActions: Object.keys(SIMPLE_ACTIONS.Web),
+    simpleActions: Object.keys(SIMPLE_ACTIONS.Browser),
   },
   {
-    name: "Code",
+    name: "Runner",
     description:
-      "Code Mode v3 acelerado en Node.js: execute (sandbox node:vm blindado con compact shaping, parallel/mapLimit/batch/sleep y estado de sesión), search (.d.ts indexado), describe y snippets.",
+      "Sandboxed JS orchestrator (node:vm Code Mode): run multi-step async workflows with parallel/mapLimit/batch/state, find (.d.ts), inspect, and macros.",
     starCapabilities: [
-      "execute({ code, compact: true }) — Orquesta 5-20 pasos multi-dominio en 1 sola llamada MCP",
-      "parallel(tasks) / mapLimit(items, n, fn) / batch(calls) — Concurrencia controlada",
-      "state.{get,set,keys} + snippets.{save,run,list} — Memoria entre turnos y macros reutilizables",
+      "run({ code, compact: true }) — Chain 5-20 cross-domain steps in 1 MCP call",
+      "parallel(tasks) / mapLimit(items, n, fn) / batch(calls) — Bounded concurrency",
+      "state.{get,set,keys} + macro({ op: 'save'|'run'|'list' }) — Session memory & reusable macros",
     ],
     executeOneLiner: "await parallel([() => sys.telemetry(), () => velo.windows()])",
     hostDomains: [],
     studioSubdomains: [],
-    simpleActions: ["execute", "batch", "search", "describe", "snippet"],
+    simpleActions: ["run", "batch", "find", "inspect", "macro"],
   },
   {
     name: "Guide",
     description:
-      "Mapa vivo de los 6 Mega-Dominios, buscador tokenizado .d.ts, recetas ejecutables, diagnóstico integral (doctor), plugins ESM y Flight Recorder.",
+      "Live catalog of the 6 Sakiro domains, tokenized .d.ts search, executable recipes, integral doctor diagnostics, ESM plugins & Flight Recorder traces.",
     starCapabilities: [
-      "zulvako.Guide.overview() / recipes() / doctor({ fix: true }) — Mapa completo y auto-reparación",
-      "debug.diagnostics() / debug.trace(traceId) — Flight Recorder de bugs y latencias",
-      "zulvako.Guide.plugins({ op: 'list'|'reload'|'scaffold' }) — Extensibilidad ESM en caliente",
+      "overview / domains / actions / find / inspect — Fast progressive discovery",
+      "doctor({ fix: true }) — Environment health check & auto-repair",
+      "traces / plugins — Flight Recorder latencies/errors & hot-reloadable ESM plugins",
     ],
     executeOneLiner: "await debug.diagnostics({ limit: 10 })",
     hostDomains: [],
     studioSubdomains: [],
-    simpleActions: ["overview", "list_domains", "list_actions", "search", "explain", "doctor", "recipes", "plugins", "diagnostics"],
+    simpleActions: ["overview", "domains", "actions", "find", "inspect", "doctor", "recipes", "plugins", "traces"],
   },
 ];

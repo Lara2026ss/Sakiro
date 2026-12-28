@@ -27,11 +27,24 @@ export function buildAdminStatus(gw) {
       source: entry.source || "unknown",
       idleSec: Math.max(0, Math.floor((now - Number(entry.lastUsedAt || now)) / 1000)),
     }));
+    const compactTools = gw.kernel.listTools({ mode: "compact" }).map((t) => ({ name: t.name, description: t.description }));
+    const fullToolsList = gw.kernel.listTools({ mode: "full" });
+    const fullDomains = [...gw.kernel.domains.values()].map((s) => ({
+      name: s.name,
+      description: s.description,
+      total_actions: gw.kernel._collectActionsForSpec(s).length,
+    }));
+    const compactChars = JSON.stringify(gw.kernel.listTools({ mode: "compact" })).length;
+    const fullChars = JSON.stringify(fullToolsList).length;
+    const reductionPct = fullChars > 0 ? Number(((1 - compactChars / fullChars) * 100).toFixed(1)) : 0;
     return {
       ok: true,
-      service: "zulvako-remote",
+      service: "sakiro-remote",
       version: VERSION,
-      toolMode: gw.toolMode || process.env.ZULVAKO_REMOTE_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || "compact",
+      toolMode: gw.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || "compact",
+      compactTools,
+      fullDomains,
+      tokenStats: { compactChars, fullChars, reductionPct },
       publicUrl: gw.getPublicBaseUrl(),
       tunnelProvider: gw.tunnelProvider,
       tunnelState: gw.tunnelState,
@@ -60,6 +73,7 @@ export function buildAdminStatus(gw) {
           return { count: 0, recent_errors: [] };
         }
       })(),
+      velo: { alive: Boolean(gw.pulseXAlive), config: loadVeloConfig() },
       pulseX: { alive: Boolean(gw.pulseXAlive), config: loadVeloConfig() },
       liveStream: gw.streamAuth ? gw.streamAuth.getStatus() : { enabled: false, active_tokens: 0, active_streams: 0, token_required: true },
       agentRegistry: gw.agentRegistry ? gw.agentRegistry.getSnapshot() : { active_leases: [], known_agents: [], by_source: {} },
@@ -191,7 +205,7 @@ export async function handleMcpRoute(gw, req, res) {
             isRemote: true,
             source: reqSource,
             agentRegistry: gw.agentRegistry,
-            toolMode: gw.toolMode || undefined,
+            toolMode: gw.toolMode || "compact",
             remotePolicy: () => gw.remotePolicy,
             isPaused: () => gw.paused,
             defaultSessionId: () => activeSessionId,

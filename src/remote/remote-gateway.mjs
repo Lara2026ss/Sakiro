@@ -43,7 +43,7 @@ export class RemoteGateway {
     this.port = options.port !== undefined ? Number(options.port) : Number(process.env.ZULVAKO_REMOTE_PORT || 8765);
     this.publicUrlOverride = options.publicUrl ? String(options.publicUrl).replace(/\/+$/, "") : null;
     this.remotePolicy = getRemotePolicy(options.remotePolicy);
-    this.toolMode = options.toolMode || null;
+    this.toolMode = options.toolMode || process.env.SAKIRO_REMOTE_TOOL_MODE || "compact";
     this.forceNewPin = Boolean(options.forceNewPin);
     this.verbose = Boolean(options.verbose);
     this.onLog = typeof options.onLog === "function" ? options.onLog : null;
@@ -252,7 +252,7 @@ export class RemoteGateway {
       const allowedOrigins = new Set([`http://127.0.0.1:${this.port}`, `http://localhost:${this.port}`]);
       if (!allowedOrigins.has(String(origin))) return false;
     }
-    const provided = String(req.headers["x-zulvako-admin-token"] || "");
+    const provided = String(req.headers["x-sakiro-admin-token"] || req.headers["x-zulvako-admin-token"] || "");
     if (!provided || provided.length !== this.adminToken.length) return false;
     try {
       return crypto.timingSafeEqual(Buffer.from(provided, "utf8"), Buffer.from(this.adminToken, "utf8"));
@@ -314,10 +314,14 @@ export class RemoteGateway {
           auditEvents: status.auditEvents,
           version: status.version,
           toolMode: status.toolMode,
+          compactTools: status.compactTools,
+          fullDomains: status.fullDomains,
+          tokenStats: status.tokenStats,
           tunnelProvider: status.tunnelProvider,
           tunnelState: status.tunnelState,
           uptimeSec: status.uptimeSec,
           stats: status.stats,
+          velo: status.velo,
           pulseX: status.pulseX,
         });
         res.writeHead(200, {
@@ -442,7 +446,7 @@ export class RemoteGateway {
     if (handledOauth !== false) return;
 
     if (pathname === "/" && (method === "GET" || method === "HEAD")) {
-      return sendJson(res, 200, { ok: true, service: "zulvako-remote", mcp: "/mcp" });
+      return sendJson(res, 200, { ok: true, service: "sakiro-remote", version: VERSION, toolMode: this.toolMode, mcp: "/mcp", ui: "/ui" });
     }
 
     if (pathname === "/mcp") {

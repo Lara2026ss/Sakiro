@@ -76,6 +76,7 @@ export async function withCdpSocket(wsUrl, fn, { timeoutMs = 15_000, signal = nu
   let nextId = 1;
   const pending = new Map();
   const eventWaiters = [];
+  const eventListeners = new Map();
 
   const cleanup = () => {
     for (const [, p] of pending.entries()) {
@@ -134,6 +135,14 @@ export async function withCdpSocket(wsUrl, fn, { timeoutMs = 15_000, signal = nu
         return;
       }
       if (msg.method) {
+        const listeners = eventListeners.get(msg.method);
+        if (listeners && listeners.size > 0) {
+          for (const handler of listeners) {
+            try {
+              handler(msg.params ?? {});
+            } catch {}
+          }
+        }
         for (let i = eventWaiters.length - 1; i >= 0; i--) {
           if (eventWaiters[i].method === msg.method) {
             const w = eventWaiters.splice(i, 1)[0];
@@ -171,7 +180,20 @@ export async function withCdpSocket(wsUrl, fn, { timeoutMs = 15_000, signal = nu
         eventWaiters.push({ method, resolve, reject, timer });
       });
 
-    return await fn({ send, waitForEvent });
+    const onEvent = (method, handler) => {
+      let set = eventListeners.get(method);
+      if (!set) {
+        set = new Set();
+        eventListeners.set(method, set);
+      }
+      set.add(handler);
+      return () => {
+        set.delete(handler);
+        if (set.size === 0) eventListeners.delete(method);
+      };
+    };
+
+    return await fn({ send, waitForEvent, onEvent });
   } finally {
     if (signal) signal.removeEventListener("abort", onAbort);
     cleanup();

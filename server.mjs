@@ -33,6 +33,7 @@ import {
 import { getSnippet } from "./src/plus/snippet-store.mjs";
 import { cleanStaleTempArtifacts } from "./src/plus/temp-gc.mjs";
 import { AgentRegistry, normalizeSourceClient } from "./src/remote/agent-registry.mjs";
+import { SAKIRO_APP_URI, renderSakiroMcpAppHtml } from "./src/plus/mcp-app-ui.mjs";
 
 const CURRENT_FILE = fileURLToPath(import.meta.url);
 const ROOT_DIR = path.dirname(CURRENT_FILE);
@@ -119,8 +120,8 @@ export function createZulvakoMcpServer(kernel, options = {}) {
   const sourceClient = normalizeSourceClient(options.source, isRemote);
   const clientSource = isRemote ? "gemini_app" : "antigravity";
   const envToolMode = process.env.SAKIRO_TOOL_MODE || process.env.ZULVAKO_TOOL_MODE || undefined;
-  const envRemoteToolMode = process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || envToolMode;
-  const toolMode = options.toolMode || (isRemote ? envRemoteToolMode || "cloudflare" : envToolMode);
+  const envRemoteToolMode = process.env.SAKIRO_REMOTE_TOOL_MODE || process.env.ZULVAKO_REMOTE_TOOL_MODE || undefined;
+  const toolMode = options.toolMode || (isRemote ? envRemoteToolMode || "compact" : envToolMode || "full");
   const agentRegistry = options.agentRegistry || new AgentRegistry();
   const getRemotePolicy = typeof options.remotePolicy === "function" ? options.remotePolicy : () => options.remotePolicy || null;
   const isPaused = typeof options.isPaused === "function" ? options.isPaused : () => Boolean(options.isPaused);
@@ -274,10 +275,17 @@ export function createZulvakoMcpServer(kernel, options = {}) {
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: [
       {
+        uri: SAKIRO_APP_URI,
+        name: "Sakiro Dashboard App",
+        mimeType: "text/html;profile=mcp-app",
+        description: `Interactive MCP App dashboard for ${PLUS_PRODUCT_NAME} v${PLUS_VERSION} showing Full 6-Domain & Remote Compact 4-Tool modes.`,
+        _meta: { ui: { prefersBorder: false } },
+      },
+      {
         uri: "zulvako://plus/overview",
-        name: "Zulvako Overview",
+        name: "Sakiro Overview",
         mimeType: "application/json",
-        description: `Arquitectura unificada de ${PLUS_PRODUCT_NAME} v${PLUS_VERSION} (modo ${process.env.ZULVAKO_TOOL_MODE || "cloudflare"}, Pulse X + OCR, JobManager y 9 Mega-Dominios).`,
+        description: `Unified architecture of ${PLUS_PRODUCT_NAME} v${PLUS_VERSION} (6 domains: Workspace, Shell, Machine, Browser, Runner, Guide; Remote compact: Find, Run, Shell, Dispatch).`,
       },
       {
         uri: "zulvako://plus/recipes",
@@ -337,6 +345,31 @@ export function createZulvakoMcpServer(kernel, options = {}) {
 
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const uri = String(request.params.uri);
+    if (uri === SAKIRO_APP_URI) {
+      const compactList = kernel.listTools({ mode: "compact" });
+      const fullList = kernel.listTools({ mode: "full" });
+      const compactChars = JSON.stringify(compactList).length;
+      const fullChars = JSON.stringify(fullList).length;
+      const html = renderSakiroMcpAppHtml({
+        version: PLUS_VERSION,
+        localMode: process.env.SAKIRO_TOOL_MODE || "full",
+        remoteMode: process.env.SAKIRO_REMOTE_TOOL_MODE || "compact",
+        compactTools: compactList.map((t) => ({ name: t.name, description: t.description })),
+        fullDomains: [...kernel.domains.values()].map((s) => ({
+          name: s.name,
+          description: s.description,
+          total_actions: kernel._collectActionsForSpec(s).length,
+        })),
+        tokenStats: {
+          compactChars,
+          fullChars,
+          reductionPct: fullChars > 0 ? Number(((1 - compactChars / fullChars) * 100).toFixed(1)) : 0,
+        },
+      });
+      return {
+        contents: [{ uri, mimeType: "text/html;profile=mcp-app", text: html }],
+      };
+    }
     if (uri === "zulvako://plus/overview") {
       const res = await kernel.execute("Guide", { action: "overview" });
       return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(res.data, null, 2) }] };

@@ -1,6 +1,29 @@
 # Changelog
 
-All notable changes to **Zulvako** (by **Saniko**) are documented in this file.
+All notable changes to **Sakiro** (by **Saniko**) are documented in this file.
+
+## [4.1.0] - 2026-12-27
+
+### Added
+- **Chrome DevTools Pro (`Browser` domain):** New zero-dependency CDP module (`src/plus/cdp/devtools.mjs`) adding 14 DevTools actions using native Node.js 22+ WebSockets: `console`, `network`, `perf` (Web Vitals), `a11y`, `storage`, `emulate`, `hover`, `scroll`, `press`, `wait_for`, `styles`, `reload`, `element_shot`, and one-shot `audit`.
+- **Streaming CDP Events:** Added `onEvent(method, handler)` listener support to `src/plus/cdp/transport.mjs`.
+- **Runner `browser.*` DevTools Facades:** Exposed all 14 DevTools methods in `src/plus/code-mode/facades-part2.mjs` and fixed routing in `src/plus/code-mode/vm-runner.mjs` to target `Browser`.
+- **MCP App UI `DevTools (14)` Tab:** Upgraded `ui://sakiro/dashboard.html` (`src/plus/mcp-app-ui.mjs`) with 14 individual DevTools cards alongside `Full (6)` and `Compact (4)`.
+- **Dashboard Badge:** Added `devtools: CDP Pro` indicator in `src/remote/local-dashboard.mjs`.
+
+## [4.0.0] - 2026-12-27
+
+### Changed
+- **Complete Domain Redesign (6 Modern Domains, 131→145 Audited Actions):** Kept `Workspace` and `Guide`; renamed and rebuilt `Terminal` → `Shell`, `System` → `Machine`, `Web` → `Browser`, and `Code` → `Runner` with streamlined composite actions (`file_read`, `file_write`, `file_patch`, `file_tree`, `file_search`, `exec`, `bg`, `jobs`, `stop`, `pipeline`, `git`, `check`, `vitals`, `procs`, `kill`, `clip_get`, `clip_set`, `env`, `security`, `audit`, `fetch`, `probe`, etc.).
+- **Tool Mode Defaults:** Local STDIO defaults to `full` (6 domains); Remote Streamable HTTP defaults to `compact` (4 tools: `Find`, `Run`, `Shell`, `Dispatch`, **53% smaller schema**); `cloudflare` (2 tools) remains opt-in.
+- **Silent Legacy Compatibility:** Internal alias maps in `src/plus/domain-specs.mjs` and `src/plus/kernel/executor.mjs` keep legacy domain/action callers working without bloating LLM schemas.
+- **Remote Dashboard Overhaul:** Rebuilt `src/remote/local-dashboard.mjs` with live metrics, Compact/Full interactive tool tabs, token reduction stats, OAuth 2.1 PIN pairing, client revocation, Velo/Stream controls, and filterable audit log.
+- **SEP-1865 MCP App UI:** Added self-contained `ui://sakiro/dashboard.html` (`text/html;profile=mcp-app`) served by `server.mjs`.
+- **Repository & Documentation:** Updated package metadata, `README.md`, `ARCHITECTURE.md`, `AGENTS.md`, `docs/TOOLS_REFERENCE.md`, and `docs/REMOTE_SETUP.md` for `Lara2026ss/Sakiro`.
+
+### Fixed
+- Resolved duplicate `close_session` action declaration in `Shell`.
+- Mapped `Workspace.file_tree` / `Workspace.file_search` `path` alias cleanly to `Files` `directory` parameter.
 
 ## [Unreleased]
 
