@@ -18,6 +18,7 @@ import { resolveBinaryPath, startResilientTunnel } from "./tunnel-adapter.mjs";
 import { OAuthStore } from "./oauth-store.mjs";
 import { callVeloService, ensureVeloService, notifyHudStateBestEffort } from "../plus/velo-domain.mjs";
 import { createUi, redactTerminalText } from "../cli/terminal-ui.mjs";
+import { createSakiroTui } from "./tui/sakiro-tui.mjs";
 import { VERSION } from "../../host/src/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -279,6 +280,7 @@ async function main() {
     process.exit(pre.ok ? 0 : 1);
   }
 
+  let tui = null;
   const gw = new RemoteGateway({
     port: opts.port,
     publicUrl: opts.publicUrl,
@@ -289,14 +291,16 @@ async function main() {
     onLog: (line) => {
       // Strictly route all verbose HTTP/MCP/tunnel/debug logs to rotating remote.log
       appendLogFile(line);
+      tui?.pushEvent(line);
     },
     onPinIssued: (pinInfo) => {
       appendLogFile(`[oauth] Nuevo Pairing PIN emitido (expira en ${pinInfo.expiresInSec}s)`);
+      tui?.pushEvent(`OAuth PIN rotado (${pinInfo.expiresInSec}s)`);
       if (info?.pin !== undefined) {
         info.pin = pinInfo.pin;
         info.pinExpiresInSec = pinInfo.expiresInSec;
       }
-      renderCard();
+      tui?.render(true);
     },
   });
 
@@ -316,45 +320,44 @@ async function main() {
     throw err;
   }
 
-  const shunxSt = await ensureVeloService().catch(() => null);
-  gw.pulseXAlive = Boolean(shunxSt?.ok);
+  const veloSt = await ensureVeloService().catch(() => null);
+  gw.pulseXAlive = Boolean(veloSt?.ok);
 
   const getMcpUrl = () => `${gw.getPublicBaseUrl()}/mcp`;
   const effMode = resolveEnvToolMode(opts);
-  const toolCountLabel =
-    effMode === "cloudflare"
-      ? "2 tools (search, execute)"
-      : effMode === "full"
-      ? "8 tools (6 core + RobloxStudio + Blender)"
-      : "4 compact tools (Find, Run, Shell, Dispatch)";
+  const toolCount = effMode === "cloudflare" ? 2 : effMode === "full" ? 8 : 4;
 
-  const renderCard = (clearScreen = false) => {
-    if (opts.json) return;
-    if (clearScreen && process.stdout.isTTY && !opts.plain) {
-      process.stdout.write("\x1b[2J\x1b[H");
-    }
-    const statusText = gw.paused
-      ? `${ui.warn("●")} Pausado  (${info.remotePolicy} · ${effMode} ${toolCountLabel})`
-      : `${ui.ok("●")} Activo  (${info.remotePolicy} · ${effMode} ${toolCountLabel})`;
-    const liveSessions = gw.sessions.size;
-    const veloText = gw.pulseXAlive ? "Velo headless OK" : "Velo standby";
-    const secText = info.pin
-      ? `OAuth 2.1 + DPAPI listo · PIN ${ui.bold(info.pin)}`
-      : "OAuth 2.1 + DPAPI listo";
-
-    const card = ui.clack({
-      title: `Sakiro v${VERSION}`,
-      subtitle: "Remote MCP Gateway",
-      rows: [
-        ["Estado", statusText],
-        ["Endpoint", ui.accent(getMcpUrl())],
-        ["Sesiones", `${liveSessions} en vivo · ${veloText} · túnel ${gw.tunnelState}`],
-        ["Seguridad", secText],
-      ],
-      footer: "P pausar · C copiar URL · U dashboard · Q salir",
-    });
-    console.log(card);
-  };
+  tui = createSakiroTui({
+    plain: opts.plain,
+    json: opts.json,
+    getSnapshot: () => {
+      const avgLatencyMs = gw.stats.callsTotal > 0 ? Math.round(gw.stats.totalLatencyMs / gw.stats.callsTotal) : 0;
+      const rawPin = gw.store.getActivePinInfo();
+      return {
+        version: VERSION,
+        paused: gw.paused,
+        remotePolicy: gw.remotePolicy,
+        toolMode: effMode,
+        toolCount,
+        uptimeSec: Math.max(0, Math.floor((Date.now() - gw.startedAt) / 1000)),
+        mcpUrl: getMcpUrl(),
+        tunnelProvider: gw.tunnelProvider,
+        tunnelState: gw.tunnelState,
+        tunnelReconnectCount: gw.tunnelReconnectCount || 0,
+        activeSessions: gw.sessions.size,
+        veloAlive: Boolean(gw.pulseXAlive),
+        externalMcps: gw.externalBridge ? gw.externalBridge.getAllStatus() : {},
+        pinInfo: rawPin,
+        stats: {
+          callsTotal: gw.stats.callsTotal,
+          callsError: gw.stats.callsError,
+          avgLatencyMs,
+          abortedStreams: gw.stats.abortedStreams || 0,
+          expiredSessions: gw.stats.expiredSessions || 0,
+        },
+      };
+    },
+  });
 
   const tunnelRes = await startResilientTunnel({
     tunnel: opts.tunnel,
@@ -373,13 +376,16 @@ async function main() {
       } else if (state === "error" && warning) {
         gw.tunnelLastError = String(warning).slice(0, 180);
       }
-      appendLogFile(`[tunnel] state=${state} provider=${provider || opts.tunnel} attempt=${attempt ?? 0} delayMs=${delayMs ?? 0}${warning ? ` msg=${warning}` : ""}`);
+      const line = `[tunnel] state=${state} provider=${provider || opts.tunnel} attempt=${attempt ?? 0} delayMs=${delayMs ?? 0}${warning ? ` msg=${warning}` : ""}`;
+      appendLogFile(line);
+      tui?.pushEvent(line);
     },
     onUrlChanged: (newUrl) => {
       if (!opts.publicUrl) {
         gw.publicUrlOverride = newUrl;
         gw.tunnelState = "connected";
         appendLogFile(`[tunnel] URL actualizada: ${newUrl}/mcp`);
+        tui?.pushEvent(`Endpoint listo: ${newUrl}/mcp`);
         if (opts.tray) {
           syncTrayBestEffort({
             enable: true,
@@ -389,9 +395,7 @@ async function main() {
             public_url: `${newUrl}/mcp`,
           }).catch(() => {});
         }
-        if (process.stdout.isTTY && !opts.plain && !opts.json) {
-          renderCard(true);
-        }
+        tui?.render(true);
       }
     },
   });
@@ -424,11 +428,11 @@ async function main() {
           version: VERSION,
           endpoint: getMcpUrl(),
           dashboard_url: info.localUiUrl,
-          policy: info.remotePolicy,
+          policy: gw.remotePolicy,
           tool_mode: effMode,
           tunnel: tunnelRes.provider,
           tunnel_state: gw.tunnelState,
-          shunx_alive: gw.pulseXAlive,
+          velo_alive: gw.pulseXAlive,
           log_file: LOG_FILE,
         },
         null,
@@ -436,7 +440,7 @@ async function main() {
       )
     );
   } else {
-    renderCard(Boolean(process.stdout.isTTY && !opts.plain));
+    await tui.start();
   }
 
   let closing = false;
@@ -446,6 +450,7 @@ async function main() {
     try {
       if (process.stdin.isTTY) process.stdin.setRawMode?.(false);
     } catch {}
+    tui?.stop();
     appendLogFile("[gateway] Cerrando Sakiro Remote...");
     if (opts.tray) await syncTrayBestEffort({ enable: false });
     await notifyHudStateBestEffort("idle", "", { isRemote: true }).catch(() => {});
@@ -457,28 +462,76 @@ async function main() {
   process.once("SIGTERM", shutdown);
   process.once("SIGHUP", shutdown);
 
-  // Only 4 essential interactive hotkeys: P pause/resume, C copy URL, U /ui, Q/Ctrl+C exit
+  // Full 8-key interactive terminal console (no web dashboard required)
   if (opts.interactive && process.stdin.isTTY && typeof process.stdin.setRawMode === "function") {
     process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.setEncoding("utf8");
+    const policies = ["balanced", "full", "readonly"];
     process.stdin.on("data", async (key) => {
-      if (key === "\u0003" || key === "q" || key === "Q") {
+      const k = String(key || "").toLowerCase();
+      if (key === "\u0003" || k === "q") {
         await shutdown();
         return;
       }
-      if (key === "p" || key === "P") {
+      if (k === "p") {
         const nextPaused = gw.setPaused(!gw.paused);
-        appendLogFile(`[ui] Acceso remoto ${nextPaused ? "pausado" : "reanudado"}`);
-        if (nextPaused) notifyHudStateBestEffort("idle", "", { isRemote: true }).catch(() => {});
+        tui.setNotice(nextPaused ? "Acceso remoto PAUSADO (kill-switch)" : "Acceso remoto REANUDADO");
+        tui.pushEvent(`Kill-switch: ${nextPaused ? "paused" : "online"}`);
+        appendLogFile(`[tui] Acceso remoto ${nextPaused ? "pausado" : "reanudado"}`);
         if (opts.tray) syncTrayBestEffort({ enable: true, paused: nextPaused }).catch(() => {});
-        renderCard(true);
-      } else if (key === "c" || key === "C") {
+        tui.render(true);
+      } else if (k === "c") {
         const okCopy = await copyToClipboard(getMcpUrl());
-        appendLogFile(`[ui] Copiar URL al portapapeles: ${okCopy ? "ok" : "fail"}`);
-      } else if (key === "u" || key === "U") {
-        appendLogFile(`[ui] Abriendo dashboard ${info.localUiUrl}`);
-        openUrlInBrowser(info.localUiUrl);
+        tui.setNotice(okCopy ? "URL /mcp copiada al portapapeles" : "No se pudo copiar URL");
+        tui.render(true);
+      } else if (k === "t") {
+        tui.setNotice("Reconectando Tailscale Funnel...");
+        tui.render(true);
+        const r = await tunnelRes.reconnect().catch((e) => ({ ok: false, error: e?.message }));
+        await tui.refreshTailscale();
+        tui.setNotice(r?.ok ? "Tailscale Funnel conectado" : `Tailscale aviso: ${r?.warning || r?.error || "error"}`);
+        tui.render(true);
+      } else if (k === "b") {
+        if (!gw.externalBridge) {
+          tui.setNotice("Bridges externos deshabilitados");
+          tui.render(true);
+          return;
+        }
+        tui.setNotice("Conectando RobloxStudio & Blender...");
+        tui.render(true);
+        await Promise.allSettled([
+          gw.externalBridge.callTool("RobloxStudio", { action: "reconnect" }, { remotePolicy: "full" }),
+          gw.externalBridge.callTool("Blender", { action: "reconnect" }, { remotePolicy: "full" }),
+        ]);
+        tui.pushEvent("Bridges actualizados (RobloxStudio/Blender)");
+        tui.setNotice("Bridges actualizados");
+        tui.render(true);
+      } else if (k === "r") {
+        const p = gw.store.issuePin();
+        tui.pushEvent(`PIN OAuth rotado (${p.expiresInSec}s)`);
+        tui.setNotice(`Nuevo PIN OAuth: ${p.pin}`);
+        tui.render(true);
+      } else if (k === "m") {
+        const nextIdx = (policies.indexOf(gw.remotePolicy) + 1) % policies.length;
+        gw.remotePolicy = policies[nextIdx];
+        tui.pushEvent(`Policy -> ${gw.remotePolicy}`);
+        tui.setNotice(`Política remota: ${gw.remotePolicy}`);
+        tui.render(true);
+      } else if (k === "x") {
+        const now = Date.now();
+        let removed = 0;
+        for (const [sid, entry] of gw.sessions.entries()) {
+          if (now - entry.lastUsedAt > 5 * 60_000) {
+            gw.sessions.delete(sid);
+            Promise.resolve(entry.transport.close()).catch(() => {});
+            Promise.resolve(entry.server.close()).catch(() => {});
+            removed += 1;
+          }
+        }
+        tui.pushEvent(`Sessions pruned: ${removed}`);
+        tui.setNotice(`Sesiones inactivas limpiadas: ${removed}`);
+        tui.render(true);
       }
     });
   }

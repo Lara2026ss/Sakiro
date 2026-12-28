@@ -335,6 +335,7 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
           res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: op, ...parsedArgs } }, execCtx);
         }
         else if (method === "record") res = await plusKernel.execute("Workspace", { action: "velo_record", args: parsedArgs }, execCtx);
+        else if (method === "safety") res = await plusKernel.execute("Workspace", { action: "velo_safety", args: parsedArgs }, execCtx);
         else if (method === "minecraft") {
           const mcBridge = createMinecraftBridge({ plusKernel, execCtx });
           const mcRes = await mcBridge(String(parsedArgs.mc_action || ""), parsedArgs.mc_args || {});
@@ -450,11 +451,11 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
           await ensureVeloService();
           res = await plusKernel.execute("Workspace", { action: "velo_run", args: parsedArgs }, execCtx);
         } else if (name === "files.read") {
-          res = await plusKernel.execute("Workspace", { action: "quick_read", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "file_read", args: parsedArgs }, execCtx);
         } else if (name === "files.write") {
-          res = await plusKernel.execute("Workspace", { action: "quick_write", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "file_write", args: parsedArgs }, execCtx);
         } else if (name === "files.list") {
-          res = await plusKernel.execute("Workspace", { action: "list_dir", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "file_tree", args: { directory: parsedArgs.path || parsedArgs.dir || parsedArgs.directory || ".", max_depth: parsedArgs.max_depth ?? 1 } }, execCtx);
         } else if (name === "files.exists") {
           res = await plusKernel._runWithSecurity("Workspace", "files_exists", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () => {
             const safe = validateSafePath(String(parsedArgs.path || ""));
@@ -508,9 +509,9 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
             ? { ok: true, success: true, domain: "Guide", action: "trace", data: tr, error: null }
             : { ok: false, success: false, domain: "Guide", action: "trace", error: tr.error };
         } else if (name === "help") {
-          res = await plusKernel.execute("Code", { action: "search", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Runner", { action: "find", args: parsedArgs }, execCtx);
         } else if (name === "snippets") {
-          res = await plusKernel.execute("Code", { action: "snippet", args: parsedArgs }, execCtx);
+          res = await plusKernel.execute("Runner", { action: "macro", args: parsedArgs }, execCtx);
         } else {
           const knownShortcuts = [
             "files.read", "files.write", "files.list", "files.exists", "files.readLines", "files.patch",

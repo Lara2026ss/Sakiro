@@ -5,11 +5,12 @@
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { CDP_ACTIONS, DEVTOOLS_ACTIONS, cdpStatus } from "./cdp-bridge.mjs";
+import { CDP_ACTIONS, DEVTOOLS_ACTIONS, cdpStatus, cdpEval } from "./cdp-bridge.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -179,6 +180,60 @@ export const SIMPLE_ACTIONS = {
           });
         } catch (e) {
           return errEnvelope("Workspace", "workspace_brief", e?.message || String(e), e?.code || "IO_ERROR");
+        }
+      },
+    },
+    file_to_markdown: {
+      description: "Convert .docx, .xlsx, .pdf, .csv, .html, or plain text into clean bounded LLM-ready Markdown in 1 call.",
+      handler: async ({ hostEngine }, params) => {
+        const filePath = params.path || params.file_path || params.file;
+        if (!filePath) return errEnvelope("Workspace", "file_to_markdown", "Missing 'path'.", "INVALID_ARGUMENT");
+        const abs = path.resolve(String(filePath));
+        const ext = path.extname(abs).toLowerCase();
+        const maxChars = Math.min(Math.max(Number(params.max_chars || 16000), 500), 60000);
+        try {
+          let rawText = "";
+          if (ext === ".docx") {
+            const r = await hostEngine.execute("Documents", { operation: "word_read", args: { path: abs } });
+            rawText = String(r?.data?.text || r?.data?.content || JSON.stringify(r?.data || {}));
+          } else if (ext === ".xlsx" || ext === ".xls") {
+            const r = await hostEngine.execute("Documents", { operation: "excel_read", args: { path: abs } });
+            rawText = JSON.stringify(r?.data || {}, null, 2);
+          } else if (ext === ".pdf") {
+            const r = await hostEngine.execute("Documents", { operation: "pdf_read", args: { path: abs } });
+            rawText = String(r?.data?.text || r?.data?.content || JSON.stringify(r?.data || {}));
+          } else if (ext === ".csv") {
+            const r = await hostEngine.execute("Documents", { operation: "csv_read_write", args: { mode: "read", path: abs } });
+            const rows = Array.isArray(r?.data?.rows) ? r.data.rows : [];
+            if (rows.length > 0) {
+              const cols = Object.keys(rows[0]);
+              rawText = [
+                `| ${cols.join(" | ")} |`,
+                `| ${cols.map(() => "---").join(" | ")} |`,
+                ...rows.slice(0, 100).map((row) => `| ${cols.map((c) => String(row[c] ?? "").replace(/\|/g, "\\|")).join(" | ")} |`),
+              ].join("\n");
+            }
+          } else {
+            const r = await hostEngine.execute("Files", { operation: "read_text", args: { path: abs } });
+            rawText = String(r?.data?.content || r?.data?.text || "");
+            if (ext === ".html" || ext === ".htm") {
+              rawText = rawText
+                .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, "")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\s{2,}/g, " ")
+                .trim();
+            }
+          }
+          const md = `# ${path.basename(abs)}\n\n${rawText.slice(0, maxChars)}`;
+          return okEnvelope("Workspace", "file_to_markdown", {
+            path: abs,
+            format: ext || "text",
+            truncated: rawText.length > maxChars,
+            chars: md.length,
+            markdown: md,
+          });
+        } catch (e) {
+          return errEnvelope("Workspace", "file_to_markdown", e?.message || String(e), e?.code || "CONVERT_ERROR");
         }
       },
     },
@@ -359,6 +414,34 @@ export const SIMPLE_ACTIONS = {
         return okEnvelope("Shell", "which", { count: checks.length, available: checks.filter((c) => c.available).length, binaries: checks });
       },
     },
+    tail_file: {
+      description: "Ultra-fast shell-less log/file tailer with optional substring grep filter.",
+      handler: async (_engines, params) => {
+        const rawPath = params.path || params.file_path || params.file;
+        if (!rawPath) return errEnvelope("Shell", "tail_file", "Missing 'path'.", "INVALID_ARGUMENT");
+        const abs = path.resolve(String(rawPath));
+        const limit = Math.min(Math.max(Number(params.lines || 50), 1), 500);
+        const grep = params.grep ? String(params.grep).toLowerCase() : "";
+        try {
+          if (!fs.existsSync(abs)) return errEnvelope("Shell", "tail_file", `File not found: ${abs}`, "NOT_FOUND");
+          const stat = fs.statSync(abs);
+          const readBytes = Math.min(stat.size, 256 * 1024);
+          const buf = Buffer.alloc(readBytes);
+          const fd = fs.openSync(abs, "r");
+          try {
+            fs.readSync(fd, buf, 0, readBytes, Math.max(0, stat.size - readBytes));
+          } finally {
+            fs.closeSync(fd);
+          }
+          let lines = buf.toString("utf8").split(/\r?\n/);
+          if (grep) lines = lines.filter((l) => l.toLowerCase().includes(grep));
+          const sliced = lines.slice(-limit);
+          return okEnvelope("Shell", "tail_file", { path: abs, total_matched: lines.length, returned: sliced.length, lines: sliced });
+        } catch (e) {
+          return errEnvelope("Shell", "tail_file", e?.message || String(e), e?.code || "IO_ERROR");
+        }
+      },
+    },
   },
 
   Machine: {
@@ -461,11 +544,55 @@ export const SIMPLE_ACTIONS = {
         }
       },
     },
+    network_info: {
+      description: "Fast host network snapshot: hostname, IPv4/IPv6 interfaces, and live Tailscale status.",
+      handler: async () => {
+        const ifaces = os.networkInterfaces();
+        const addresses = [];
+        for (const [name, list] of Object.entries(ifaces)) {
+          for (const a of list || []) {
+            if (!a.internal) addresses.push({ iface: name, family: a.family, address: a.address });
+          }
+        }
+        let tailscale = { available: false };
+        try {
+          const { stdout } = await execFileAsync("tailscale", ["status", "--json"], { timeout: 2500, windowsHide: true });
+          const ts = JSON.parse(stdout || "{}");
+          tailscale = {
+            available: true,
+            online: Boolean(ts?.Self?.Online),
+            dns_name: String(ts?.Self?.DNSName || "").replace(/\.$/, ""),
+            ips: ts?.Self?.TailscaleIPs || [],
+            backend_state: ts?.BackendState || "unknown",
+          };
+        } catch {}
+        return okEnvelope("Machine", "network_info", { hostname: os.hostname(), addresses, tailscale });
+      },
+    },
   },
 
   Browser: {
     ...BROWSER_CDP_ACTIONS,
     ...DEVTOOLS_ACTIONS,
+    markdown: {
+      description: "Extract clean, LLM-ready Markdown from the active CDP tab (strips scripts, styles, nav, footer, SVG).",
+      handler: async (_engines, params, ctx) => {
+        const maxChars = Math.min(Math.max(Number(params.max_chars || 12000), 500), 60000);
+        const expr = `(() => {
+          const root = document.querySelector('main, article, [role="main"]') || document.body;
+          const clone = root.cloneNode(true);
+          clone.querySelectorAll('script,style,noscript,svg,iframe,nav,footer,aside').forEach(n => n.remove());
+          const lines = [];
+          if (document.title) lines.push('# ' + document.title.trim());
+          lines.push('URL: ' + location.href, '');
+          const text = (clone.innerText || clone.textContent || '').replace(/\\n{3,}/g, '\\n\\n').trim();
+          lines.push(text.slice(0, ${maxChars}));
+          return { title: document.title || '', url: location.href, markdown: lines.join('\\n'), truncated: text.length > ${maxChars} };
+        })()`;
+        const res = await cdpEval({ ...params, expr }, ctx);
+        return okEnvelope("Browser", "markdown", res?.value || res);
+      },
+    },
     health: {
       description: "Fast combined CDP browser health check (running, browser version, tab count, latency_ms).",
       handler: async (_engines, params, ctx) => {

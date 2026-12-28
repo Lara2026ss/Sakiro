@@ -20,23 +20,23 @@ const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?
 export function createMinecraftBridge({ plusKernel, execCtx }) {
   const invoke = async (_kind, method, _sub, payload = {}) => {
     const p = payload && typeof payload === "object" ? payload : {};
-    if (method === "findHotbar") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "find_hotbar" } }, execCtx))?.data;
-    if (method === "scanRegions") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "scan_regions" } }, execCtx))?.data;
-    if (method === "captureScreen") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "capture" } }, execCtx))?.data;
-    if (method === "captureDiff") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "capture_diff" } }, execCtx))?.data;
-    if (method === "ocr") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "ocr", compact: true, include_text: true } }, execCtx))?.data;
-    if (method === "watch") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "burst" } }, execCtx))?.data;
-    if (method === "windows") return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: "windows" } }, execCtx))?.data;
+    if (method === "findHotbar") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "find_hotbar" } }, execCtx))?.data;
+    if (method === "scanRegions") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "scan_regions" } }, execCtx))?.data;
+    if (method === "captureScreen") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "capture" } }, execCtx))?.data;
+    if (method === "captureDiff") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "capture_diff" } }, execCtx))?.data;
+    if (method === "ocr") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "ocr", compact: true, include_text: true } }, execCtx))?.data;
+    if (method === "watch") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "burst" } }, execCtx))?.data;
+    if (method === "windows") return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: "windows" } }, execCtx))?.data;
     if (method === "live") {
       const op = String(p.op || "status").toLowerCase();
-      return (await plusKernel.execute("Workspace", { action: "pulse_see", args: { ...p, what: `live_${op}` } }, execCtx))?.data;
+      return (await plusKernel.execute("Workspace", { action: "velo_see", args: { ...p, what: `live_${op}` } }, execCtx))?.data;
     }
-    if (method === "mouse") return (await plusKernel.execute("Workspace", { action: "pulse_act", args: { ...p, do: p.op || "click" } }, execCtx))?.data;
-    if (method === "keys") return (await plusKernel.execute("Workspace", { action: "pulse_act", args: { ...p, do: p.op || "key_hold" } }, execCtx))?.data;
-    if (method === "sendKeys") return (await plusKernel.execute("Workspace", { action: "pulse_act", args: { ...p, do: "hotkey" } }, execCtx))?.data;
-    if (method === "typeInstant") return (await plusKernel.execute("Workspace", { action: "pulse_act", args: { ...p, do: "type_instant" } }, execCtx))?.data;
-    if (_kind === "shortcut" && method === "pulse") {
-      return (await plusKernel.execute("Workspace", { action: "pulse_run", args: p }, execCtx))?.data;
+    if (method === "mouse") return (await plusKernel.execute("Workspace", { action: "velo_act", args: { ...p, do: p.op || "click" } }, execCtx))?.data;
+    if (method === "keys") return (await plusKernel.execute("Workspace", { action: "velo_act", args: { ...p, do: p.op || "key_hold" } }, execCtx))?.data;
+    if (method === "sendKeys") return (await plusKernel.execute("Workspace", { action: "velo_act", args: { ...p, do: "hotkey" } }, execCtx))?.data;
+    if (method === "typeInstant") return (await plusKernel.execute("Workspace", { action: "velo_act", args: { ...p, do: "type_instant" } }, execCtx))?.data;
+    if (_kind === "shortcut" && (method === "pulse" || method === "velo")) {
+      return (await plusKernel.execute("Workspace", { action: "velo_run", args: p }, execCtx))?.data;
     }
     return null;
   };

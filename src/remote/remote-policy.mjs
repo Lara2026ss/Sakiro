@@ -105,8 +105,8 @@ export function evaluateRemotePolicy({ domain, action, risk, params = {}, remote
   const dom = String(domain || "");
   const act = String(action || "");
 
-  // Allow entering Code.execute / Code.batch; inner calls are individually gated by evaluateRemotePolicy.
-  if (dom === "Code" && (act === "execute" || act === "batch")) {
+  // Allow entering Runner.run / Runner.batch (and legacy Code.execute / Code.batch); inner calls are individually gated.
+  if ((dom === "Runner" && (act === "run" || act === "batch")) || (dom === "Code" && (act === "execute" || act === "batch"))) {
     return { allowed: true, policy };
   }
 

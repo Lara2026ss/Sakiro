@@ -54,15 +54,13 @@ test("v4.3 RemoteGateway: upgraded /ui dashboard, /favicon.ico 204, and new admi
     const fav = await fetch(`${base}/favicon.ico`);
     assert.equal(fav.status, 204);
 
-    // /ui contains all 4 redesigned tabs and stability metrics
+    // /ui serves minimal loopback-only status pointing to the native terminal TUI (no bloated web dashboard)
     const uiRes = await fetch(`${base}/ui`);
     assert.equal(uiRes.status, 200);
     const html = await uiRes.text();
-    assert.ok(html.includes("Tools &amp; Bridges (8)"));
-    assert.ok(html.includes("Sesiones &amp; Clientes OAuth"));
-    assert.ok(html.includes("Logs &amp; Auditoría"));
-    assert.ok(html.includes("Reconectar túnel"));
-    assert.ok(html.includes("SSE heartbeat: 25s"));
+    assert.ok(html.includes("Sakiro"));
+    assert.ok(html.includes("Remote Terminal"));
+    assert.ok(html.includes("npm run remote"));
 
     // Admin endpoints require token
     assert.equal((await fetch(`${base}/admin/logs`)).status, 403);

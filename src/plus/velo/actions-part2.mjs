@@ -182,9 +182,26 @@ export const VELO_ACTIONS_PART2 = {
 
   velo_record: {
     description:
-      "Grabador de acciones Velo (`op`: 'start' | 'stop' | 'status'): captura clics (target UIA + fallback_xy) y teclas (con redacción automática de campos IsPassword) y compila una ráfaga lista para `pulse_run` / `snippets.save`.",
-    handler: async (params = {}) => {
+      "Grabador y replay de acciones Velo (`op`: 'start' | 'stop' | 'status' | 'replay'): captura clics/teclas y permite re-ejecutar `steps` de forma determinista.",
+    handler: async (params = {}, ctx = {}) => {
       const op = String(params.op || params.mode || "status").trim().toLowerCase();
+      if (op === "replay") {
+        const steps = Array.isArray(params.steps) ? params.steps : [];
+        if (steps.length === 0) return err("velo_record", "Falta array 'steps' para replay.", "INVALID_ARGUMENT");
+        const replayRes = await callPulseXService(
+          "/batch",
+          {
+            steps,
+            task_label: params.task_label || "Velo Replay",
+            screenshot_on_fail: Boolean(params.screenshot_on_fail),
+            is_remote: Boolean(ctx?.isRemote),
+          },
+          60_000,
+          ctx?.signal
+        );
+        if (replayRes?.ok === false) return err("velo_record", replayRes.error || "Replay falló.", replayRes.error_code || "REPLAY_FAILED");
+        return ok("velo_record", replayRes);
+      }
       if (op === "start") {
         const res = await callPulseXService("/record/start", params, 10_000);
         if (res?.ok === false) return err("velo_record", res.error || "No se pudo iniciar la grabación.", res.error_code || "RECORD_START_ERROR");
@@ -197,6 +214,24 @@ export const VELO_ACTIONS_PART2 = {
       }
       const res = await callPulseXService("/record/status", params, 5_000);
       return ok("velo_record", res);
+    },
+  },
+
+  velo_safety: {
+    description:
+      "Preflight y estado de seguridad de SakiroVelo (`op`: 'status' | 'reset' | 'uipi'): consulta HumanOverrideGuard (ESC/mouse), reinicia aborto o verifica aislamiento UIPI sobre una ventana (`hwnd`/`window_title`).",
+    handler: async (params = {}) => {
+      const op = String(params.op || params.mode || "status").trim().toLowerCase();
+      if (op === "reset") {
+        const res = await callPulseXService("/safety/reset", {}, 5_000);
+        return ok("velo_safety", res);
+      }
+      if (op === "uipi") {
+        const res = await callPulseXService("/safety/uipi", params, 5_000);
+        return ok("velo_safety", res);
+      }
+      const res = await callPulseXService("/safety/status", {}, 5_000);
+      return ok("velo_safety", res);
     },
   },
 

@@ -218,6 +218,8 @@ export const VM_PREFIX_PART1 = `(function(__bridgeCall, __hostLog) {
         waitForChange: (opts = {}) => invoke("desktop", "live", "", { op: "wait_for_change", ...(opts || {}) }),
         watch: (opts = {}) => invoke("desktop", "live", "", { op: "watch", ...(opts || {}) }),
       },
+      safety: (op = "status", opts = {}) => invoke("desktop", "safety", "", { op: String(op || "status"), ...(opts || {}) }),
+      replay: (steps = [], opts = {}) => invoke("desktop", "record", "", { op: "replay", steps: Array.isArray(steps) ? steps : [], ...(opts || {}) }),
       see: (opts = {}) => invoke("desktop", "see", "", typeof opts === "string" ? { window_title: opts } : (opts || {})),
       pastePrompt: (opts = {}) => invoke("desktop", "pastePrompt", "", typeof opts === "string" ? { text: opts } : (opts || {})),
       typeInstant: (textOrOpts, opts = {}) => invoke("desktop", "typeInstant", "", typeof textOrOpts === "string" ? { text: textOrOpts, ...(opts || {}) } : (textOrOpts || {})),

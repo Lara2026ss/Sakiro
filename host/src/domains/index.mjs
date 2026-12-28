@@ -1,19 +1,15 @@
-/** Canonical 15 Local Domains Registry for Zulvako Host v4.0.0 (Node.js Native Engine). */
+/** Canonical 10 Active Local Domains Registry for Sakiro Host Engine. */
 
 import { createDevDomain } from "./dev.mjs";
 import { createDocumentsDomain } from "./documents.mjs";
 import { createFilesDomain } from "./files.mjs";
 import { createHostsDomain } from "./hosts.mjs";
-import { createLinkedInDomain } from "./linkedin.mjs";
 import { createNetworkDomain } from "./network.mjs";
-import { createOrbitDomain } from "./orbit.mjs";
 import { createSecurityDomain } from "./security.mjs";
 import { createServicesDomain } from "./services.mjs";
 import { createShellDomain } from "./shell.mjs";
-import { createShortcutsDomain } from "./shortcuts.mjs";
 import { createSystemDomain } from "./system.mjs";
 import { createWindowControlDomain } from "./window-control.mjs";
-import { createWorkflowsDomain } from "./workflows.mjs";
 
 export const CANONICAL_DOMAINS = [
   "Files",
@@ -23,13 +19,9 @@ export const CANONICAL_DOMAINS = [
   "Network",
   "Hosts",
   "Dev",
-  "Shortcuts",
-  "Orbit",
   "Security",
   "WindowControl",
-  "Workflows",
   "Services",
-  "LinkedIn",
 ];
 
 export function registerAllDomains(engine) {
@@ -41,13 +33,9 @@ export function registerAllDomains(engine) {
     createNetworkDomain,
     createHostsDomain,
     createDevDomain,
-    createShortcutsDomain,
-    createOrbitDomain,
     createSecurityDomain,
     createWindowControlDomain,
-    createWorkflowsDomain,
     createServicesDomain,
-    createLinkedInDomain,
   ];
   for (const factory of factories) {
     engine.registerDomain(factory());
