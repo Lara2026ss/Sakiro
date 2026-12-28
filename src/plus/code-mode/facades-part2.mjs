@@ -92,7 +92,7 @@ export const VM_PREFIX_PART2 = `
             normalized.push({ mode: "game", physical: true, raw_input: true, hold_ms: 64, settle_ms: 26, ...st });
             if (Number(st.delay_ms) > 0) normalized.push({ op: "wait", ms: Number(st.delay_ms) });
           }
-          return invoke("shortcut", "pulse", "", { steps: normalized, task_label: opts?.task_label || "Control de juego", hud: opts?.hud !== false, ...(opts || {}) });
+          return invoke("shortcut", "velo.run", "", { steps: normalized, task_label: opts?.task_label || "Control de juego", ...(opts || {}) });
         },
         observe: async (opts = {}) => {
           const o = opts && typeof opts === "object" ? opts : {};
@@ -185,7 +185,7 @@ export const VM_PREFIX_PART2 = `
           }
           const actionStartedAt = Date.now();
           const action = normalized.length > 0
-            ? await invoke("shortcut", "pulse", "", { steps: normalized, task_label: o.task_label || "Juego: Act + Observe", hud: o.hud_overlay !== false })
+            ? await invoke("shortcut", "velo.run", "", { steps: normalized, task_label: o.task_label || "Juego: Act + Observe" })
             : { ok: true, skipped: true };
           const actionCompletedAt = Date.now();
           await sleep(Math.max(40, Number(o.settle_ms || 120)));
@@ -291,14 +291,7 @@ export const VM_PREFIX_PART2 = `
     const workspace = {
       bootstrap: (p, opts = {}) => invoke("shortcut", "workspace.bootstrap", "", { ...(p ? { path: String(p) } : {}), ...(opts || {}) }),
     };
-    const pulse = (stepsOrCode, opts = {}) => {
-      const payload = Array.isArray(stepsOrCode)
-        ? { steps: stepsOrCode, ...(opts || {}) }
-        : typeof stepsOrCode === "string"
-        ? { code: stepsOrCode, ...(opts || {}) }
-        : { ...(stepsOrCode || {}), ...(opts || {}) };
-      return invoke("shortcut", "pulse", "", payload);
-    };
+    const velo = desktop;
     const files = {
       read: (p, opts = {}) => invoke("shortcut", "files.read", "", { path: String(p || ""), ...(opts || {}) }),
       write: (p, content, opts = {}) => invoke("shortcut", "files.write", "", { path: String(p || ""), content: String(content ?? ""), ...(opts || {}) }),
@@ -323,7 +316,6 @@ export const VM_PREFIX_PART2 = `
       undoLast: (p) => invoke("shortcut", "files.undoLast", "", p ? { path: String(p) } : {}),
       removeTempDir: (p) => invoke("shortcut", "files.removeTempDir", "", typeof p === "string" ? { path: p } : (p || {})),
     };
-    const shunx = desktop;
     const debug = {
       diagnostics: (opts = {}) => invoke("shortcut", "debug.diagnostics", "", opts || {}),
       trace: (traceId) => invoke("shortcut", "debug.trace", "", { trace_id: String(traceId || "") }),
@@ -474,7 +466,7 @@ export const VM_PREFIX_PART2 = `
     };
     const session = {};
 
-    return async function runUserCode(zulvako, z, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch, shunx) {
+    return async function runUserCode(zulvako, z, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch) {
       "use strict";\n`;
-export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, console, sleep, wait, parallel, mapLimit, retry, session, sh, pulse, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch, shunx);
+export const VM_SUFFIX = `\n    }.bind(null, zulvako, zulvako, desktop, velo, console, sleep, wait, parallel, mapLimit, retry, session, sh, files, help, snippets, jobs, state, browser, plugins, workspace, docs, web, sys, debug, batch);
   })`;

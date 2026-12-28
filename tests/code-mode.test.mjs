@@ -95,7 +95,7 @@ test("Code Mode search (.d.ts ES/EN + ocr/jobs), batch, shortcuts and snippets C
       parallel: true,
       calls: [
         { tool: "Guide", action: "recipes" },
-        { tool: "Workspace", action: "orbit_status" },
+        { tool: "Workspace", action: "directory_tree", args: { directory: ".", max_depth: 1 } },
       ],
     });
     assert.equal(batchRes.ok, true);

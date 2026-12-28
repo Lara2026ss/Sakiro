@@ -16,14 +16,14 @@ import { fileURLToPath } from "node:url";
 import { RemoteGateway } from "./remote-gateway.mjs";
 import { resolveBinaryPath, startResilientTunnel } from "./tunnel-adapter.mjs";
 import { OAuthStore } from "./oauth-store.mjs";
-import { callPulseXService, ensurePulseXService, notifyHudStateBestEffort } from "../plus/pulse-x-domain.mjs";
+import { callVeloService, ensureVeloService, notifyHudStateBestEffort } from "../plus/velo-domain.mjs";
 import { createUi, redactTerminalText } from "../cli/terminal-ui.mjs";
 import { VERSION } from "../../host/src/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
-const SHUNX_EXE = path.join(ROOT_DIR, "services", "shunx-service", "bin", "publish", "SakiroShunX.exe");
-const LEGACY_PULSE_EXE = path.join(ROOT_DIR, "services", "pulse-x-service", "bin", "publish", "ZulvakoPulseX.exe");
+const SHUNX_EXE = path.join(ROOT_DIR, "services", "velo-service", "bin", "publish", "SakiroVelo.exe");
+const LEGACY_PULSE_EXE = path.join(ROOT_DIR, "services", "velo-service", "bin", "publish", "SakiroVelo.exe");
 const LOG_DIR = path.join(process.env.LOCALAPPDATA || os.tmpdir(), "SakiroHost", "logs");
 const LOG_FILE = path.join(LOG_DIR, "remote.log");
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
@@ -146,7 +146,7 @@ function openUrlInBrowser(url) {
 
 async function syncTrayBestEffort(payload) {
   try {
-    await callPulseXService("/tray/remote", payload, 4000);
+    await callVeloService("/tray/remote", payload, 4000);
   } catch {}
 }
 
@@ -178,7 +178,7 @@ export async function runPreflight(opts = {}) {
   const shunxExists = fs.existsSync(exePath);
   const [portStatus, shunxHealth] = await Promise.all([
     opts.port === 0 ? Promise.resolve({ free: true, port: 0 }) : checkPortFree(port),
-    shunxExists ? callPulseXService("/health", {}, 1500).catch(() => null) : Promise.resolve(null),
+    shunxExists ? callVeloService("/health", {}, 1500).catch(() => null) : Promise.resolve(null),
   ]);
 
   const tsBin = resolveBinaryPath("tailscale");
@@ -200,7 +200,7 @@ export async function runPreflight(opts = {}) {
       label: "ShunX Binary",
       status: shunxExists ? "OK" : "WARN",
       detail: shunxExists ? path.basename(exePath) : "no encontrado en bin/publish",
-      fix: "Publica services/shunx-service para win-x64",
+      fix: "Publica services/velo-service para win-x64",
     },
     {
       id: "shunx_health",
@@ -318,7 +318,7 @@ async function main() {
     throw err;
   }
 
-  const shunxSt = await ensurePulseXService().catch(() => null);
+  const shunxSt = await ensureVeloService().catch(() => null);
   gw.pulseXAlive = Boolean(shunxSt?.ok);
 
   const getMcpUrl = () => `${gw.getPublicBaseUrl()}/mcp`;

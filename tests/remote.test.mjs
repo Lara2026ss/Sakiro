@@ -13,7 +13,7 @@ import { createUi, formatDuration, redactTerminalText } from "../src/cli/termina
 import { runPreflight, checkPortFree } from "../src/remote/remote-cli.mjs";
 import { RiskLevel } from "../host/src/contracts.mjs";
 import { PlusKernel } from "../src/plus/plus-kernel.mjs";
-import { callPulseXService } from "../src/plus/pulse-x-domain.mjs";
+import { callVeloService } from "../src/plus/velo-domain.mjs";
 
 const __testsDir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__testsDir, "..");
@@ -378,7 +378,7 @@ test("Remote Policy & Pulse X: readonly/balanced/full + anti-bypass paste_prompt
   // 1. readonly blocks WRITE / paste_prompt
   const roWrite = evaluateRemotePolicy({
     domain: "Workspace",
-    action: "pulse_act",
+    action: "velo_act",
     risk: RiskLevel.WRITE,
     params: { do: "paste_prompt", text: "Hola" },
     remotePolicy: "readonly",
@@ -389,7 +389,7 @@ test("Remote Policy & Pulse X: readonly/balanced/full + anti-bypass paste_prompt
   // 2. balanced allows normal paste_prompt to Antigravity/Notepad, blocks terminal targets & critical commands
   const okPaste = evaluateRemotePolicy({
     domain: "Workspace",
-    action: "pulse_act",
+    action: "velo_act",
     risk: RiskLevel.WRITE,
     params: { do: "paste_prompt", window_title: "Antigravity", text: "Diseña la arquitectura v8.2" },
     remotePolicy: "balanced",
@@ -398,7 +398,7 @@ test("Remote Policy & Pulse X: readonly/balanced/full + anti-bypass paste_prompt
 
   const termPaste = evaluateRemotePolicy({
     domain: "Workspace",
-    action: "pulse_act",
+    action: "velo_act",
     risk: RiskLevel.WRITE,
     params: { do: "paste_prompt", window_title: "WindowsTerminal", text: "dir" },
     remotePolicy: "balanced",
@@ -408,7 +408,7 @@ test("Remote Policy & Pulse X: readonly/balanced/full + anti-bypass paste_prompt
 
   const critPaste = evaluateRemotePolicy({
     domain: "Workspace",
-    action: "pulse_act",
+    action: "velo_act",
     risk: RiskLevel.WRITE,
     params: { do: "paste_prompt", window_title: "Bloc", text: "rm -rf C:\\Windows" },
     remotePolicy: "balanced",
@@ -431,10 +431,10 @@ test("Remote Policy & Pulse X: readonly/balanced/full + anti-bypass paste_prompt
     };
     let cap;
     try {
-      cap = await callPulseXService("/capture", capPayload);
+      cap = await callVeloService("/capture", capPayload);
     } catch {
       await new Promise((r) => setTimeout(r, 250));
-      cap = await callPulseXService("/capture", capPayload);
+      cap = await callVeloService("/capture", capPayload);
     }
     assert.equal(cap.ok, true);
     assert.equal(cap.format, "jpeg");
@@ -830,7 +830,7 @@ test("v9.6.0: tunnel header guards (Tailscale-User-Login / X-Forwarded-For / CF-
     assert.equal(
       evaluateRemotePolicy({
         domain: "Workspace",
-        action: "pulse_act",
+        action: "velo_act",
         risk: RiskLevel.WRITE,
         params: { do: "paste_prompt", window_title: "PowerShell", text: "echo hi" },
         remotePolicy: "balanced",

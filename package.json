@@ -1,7 +1,7 @@
 {
   "name": "sakiro",
-  "version": "2.0.0",
-  "description": "Sakiro by Saniko — Unified Windows MCP Server with Cloudflare Code Mode (2-tool default), Streamable HTTP + OAuth 2.1, ShunX (75 FPS .NET 10 HUD), and 9 Mega-Domains.",
+  "version": "3.0.0",
+  "description": "Sakiro by Saniko — Unified Windows MCP Server with Cloudflare Code Mode (2-tool default), Streamable HTTP + OAuth 2.1, Velo (.NET 10 headless fast desktop engine), and 6 Core Domains.",
   "type": "module",
   "main": "server.mjs",
   "bin": {
@@ -24,7 +24,6 @@
   "scripts": {
     "start": "node server.mjs",
     "init": "node src/cli/init-cli.mjs",
-    "package:pulse": "node scripts/package-pulse-x.mjs",
     "remote": "node src/remote/remote-cli.mjs",
     "remote:check": "node src/remote/remote-cli.mjs --check-only",
     "doctor": "node bin/sakiro.mjs doctor",
@@ -48,17 +47,12 @@
     "mcp",
     "model-context-protocol",
     "sakiro",
-    "shunx",
-    "zulvako",
+    "velo",
     "saniko",
     "windows-automation",
     "cloudflare-code-mode",
     "streamable-http",
     "oauth2",
-    "pulse-x",
-    "blender",
-    "remotion",
-    "roblox-studio",
     "ai-agents"
   ]
 }

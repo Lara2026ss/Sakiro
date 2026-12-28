@@ -29,7 +29,7 @@ test("v10.0.0 smoke: version across kernel, all 9 Mega-Domains & cloudflare >= 9
 test("v10.0.0 desktop.understand() supports since_last semantic diff and live Pulse X v10.0.0 renderer", async () => {
   const { kernel } = await createPlusServer({ lazyRobloxBridge: true, loadPlugins: false });
   try {
-    const st = await kernel.execute("Workspace", { action: "pulse_service", op: "status" });
+    const st = await kernel.execute("Workspace", { action: "velo_service", op: "status" });
     assert.equal(st.ok, true);
     if (st.data?.service?.ok) {
       assert.ok(typeof st.data.service.version === "string" && st.data.service.version.length > 0);

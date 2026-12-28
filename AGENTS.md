@@ -1,13 +1,13 @@
 # Sakiro MCP — AGENTS.md
 
-Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows ShunX + Chrome CDP).
+Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows Velo Engine + Chrome CDP).
 
 ## 1. Architecture & Where Things Live
 - `server.mjs` — MCP entry point (STDIO + Streamable HTTP).
-- `src/plus/` — Core kernel (`plus-kernel.mjs`), `domain-specs.mjs` (6 Mega-Domains: `Workspace`, `Terminal`, `System`, `Web`, `Code`, `Guide`), `kernel/tool-schemas.mjs`, `code-mode/` (`vm-runner.mjs`, `output-shaping.mjs`, `facades-part1.mjs`, `facades-part2.mjs`), `pulse-x/` (ShunX client).
+- `src/plus/` — Core kernel (`plus-kernel.mjs`), `domain-specs.mjs` (6 clean Mega-Domains: `Workspace`, `Terminal`, `System`, `Web`, `Code`, `Guide`), `kernel/tool-schemas.mjs`, `code-mode/` (`vm-runner.mjs`, `output-shaping.mjs`, `facades-part1.mjs`, `facades-part2.mjs`), `velo/` (Velo client, engine, actions).
 - `src/remote/` — Streamable HTTP gateway, OAuth 2.1 (`oauth-store.mjs`, `oauth-router.mjs`), `remote-policy.mjs`, `agent-registry.mjs`.
-- `host/src/` — Host execution engine, `security/guards.mjs`, `security/redactor.mjs`, shell/files/docs domains.
-- `services/shunx-service/` — Headless `.NET 10` Windows actions engine (`SakiroShunX.exe`, published `--self-contained true -r win-x64`).
+- `host/src/` — Host execution engine, `security/guards.mjs`, `security/redactor.mjs`, shell/files/docs/system/network domains.
+- `services/velo-service/` — Headless `.NET 10` Windows actions engine (`SakiroVelo.exe`, published `--self-contained true -r win-x64`, `v3.0.0`).
 - `skills/` — Focused repository skills (no U+2014 `—` or U+2013 `–` dashes; validated by `validate-skills.mjs`).
 
 ## 2. Verification Commands (Run Before Closing)
@@ -19,6 +19,7 @@ Multi-runtime local & remote MCP server (Node.js ESM + .NET 10 Windows ShunX + C
 ## 3. Domain & Mode Routing
 - Default tool mode is `cloudflare` (2 tools: `search`, `execute`); keep `compact` (4 tools) and `full` (6 domains) working.
 - Use `compact: true` in `execute` for concise responses (`4,000` char cap, stripped wrapper boilerplate).
+- Desktop automation uses `velo.*` (alias `desktop.*`): `velo.understand()`, `velo.fastDiff()`, `velo.run(steps)`, `velo.actAndWait()`, `velo.clickAndVerify()`, `velo.live.*`.
 
 ## 4. Non-Negotiable Safety Rules
 - Zero secrets, OAuth tokens, compiled binaries (`.exe`/`.dll`/`.pdb`), or hardcoded local user paths (`C:\Users\...`) in tracked files or Git.

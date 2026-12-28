@@ -16,7 +16,7 @@ test("v9.9.2 scripts/validate-skills.mjs validates all 10 repo skills with 0 iss
     "sakiro-core-dev",
     "sakiro-agent-ops",
     "sakiro-gemini-app",
-    "shunx-desktop-hud",
+    "velo-desktop",
     "browser-cdp-automation",
     "docs-office-pdf",
     "prompt-engineering-pro",

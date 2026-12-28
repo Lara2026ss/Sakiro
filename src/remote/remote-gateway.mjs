@@ -18,7 +18,7 @@ import { OAuthBodyError, createOAuthRouter, readBoundedBody } from "./oauth-rout
 import { getRemotePolicy, isTunneledRequest } from "./remote-policy.mjs";
 import { readRecentAuditEvents, renderLocalDashboardHtml } from "./local-dashboard.mjs";
 import { LiveStreamAuthManager, handleLiveStreamRequest } from "./live-stream-routes.mjs";
-import { applyPulseConfigLive, loadPulseConfig, notifyHudStateBestEffort } from "../plus/pulse-x-domain.mjs";
+import { applyVeloConfigLive, loadVeloConfig } from "../plus/velo-domain.mjs";
 import { getDiagnostics } from "../plus/diagnostics.mjs";
 import { VERSION } from "../../host/src/version.mjs";
 
@@ -48,7 +48,7 @@ export class RemoteGateway {
     this.verbose = Boolean(options.verbose);
     this.onLog = typeof options.onLog === "function" ? options.onLog : null;
     this.onPinIssued = typeof options.onPinIssued === "function" ? options.onPinIssued : null;
-    this._notifyHud = typeof options.notifyHud === "function" ? options.notifyHud : notifyHudStateBestEffort;
+    this._notifyHud = typeof options.notifyHud === "function" ? options.notifyHud : async () => ({ ok: true, skipped: true });
     this.maxSessions = options.maxSessions || 20;
     this.paused = Boolean(options.paused);
     this.kernel = options.kernel || new PlusKernel({ rootDir: ROOT_DIR, ...options.kernelOpts });
@@ -343,7 +343,7 @@ export class RemoteGateway {
         }
         if (pathname === "/admin/pause" && method === "POST") {
           this.setPaused(true);
-          notifyHudStateBestEffort("idle", "", { isRemote: true }).catch(() => {});
+          
           return sendJson(res, 200, { ok: true, paused: true });
         }
         if (pathname === "/admin/resume" && method === "POST") {
@@ -395,7 +395,7 @@ export class RemoteGateway {
           } catch {
             return sendJson(res, 400, { ok: false, error: "INVALID_JSON" });
           }
-          const applied = await applyPulseConfigLive(body, {
+          const applied = await applyVeloConfigLive(body, {
             stopDaemonWhenDisabled: Boolean(body.stop_daemon),
             startDaemonWhenEnabled: Boolean(body.start_daemon),
           });
@@ -432,7 +432,7 @@ export class RemoteGateway {
       streamAuth: this.streamAuth,
       sendJson,
       fetchFrame: async (opts) => {
-        const r = await this.kernel.execute("Workspace", { action: "pulse_see", args: { what: "live_frame", ...opts } }, { isRemote: true });
+        const r = await this.kernel.execute("Workspace", { action: "velo_see", args: { what: "live_frame", ...opts } }, { isRemote: true });
         return r?.data || r;
       },
     });

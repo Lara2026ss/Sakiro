@@ -7,7 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createPlusServer } from "../server.mjs";
-import { loadPulseConfig, savePulseConfig } from "../src/plus/pulse-x-domain.mjs";
+import { loadVeloConfig, saveVeloConfig } from "../src/plus/velo-domain.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -83,32 +83,6 @@ test("v9.9.3 pre-warmed shell + batch() + zero-friction personal guards", async 
   }
 });
 
-test("v9.9.3 Pulse X 16 HD 3D icons (256x256 RGBA) + 16 animated 12-frame strips (1728x144 RGBA)", () => {
-  const dir = path.join(ROOT, "services", "pulse-x-service", "Assets", "icons3d");
-  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
-  assert.equal(manifest.version, "9.9.3");
-  assert.equal(manifest.count, 16);
-  assert.equal(manifest.hero_resolution, 256);
-  assert.equal(manifest.strip_frames, 12);
-  assert.equal(manifest.strip_tile, 144);
-
-  for (const entry of manifest.icons) {
-    const heroPath = path.join(dir, `${entry.name}.png`);
-    const stripPath = path.join(dir, entry.strip_file);
-    assert.ok(fs.existsSync(heroPath), `Missing hero icon: ${entry.name}.png`);
-    assert.ok(fs.existsSync(stripPath), `Missing strip: ${entry.strip_file}`);
-
-    const hBuf = fs.readFileSync(heroPath);
-    assert.equal(hBuf.readUInt32BE(16), 256, `${entry.name}.png width must be 256`);
-    assert.equal(hBuf.readUInt32BE(20), 256, `${entry.name}.png height must be 256`);
-    assert.equal(hBuf[25], 6, `${entry.name}.png must be RGBA`);
-
-    const sBuf = fs.readFileSync(stripPath);
-    assert.equal(sBuf.readUInt32BE(16), 1728, `${entry.strip_file} width must be 1728 (12x144)`);
-    assert.equal(sBuf.readUInt32BE(20), 144, `${entry.strip_file} height must be 144`);
-    assert.equal(sBuf[25], 6, `${entry.strip_file} must be RGBA`);
-  }
-});
 
 test("v9.9.3 Pulse X 5-way user config persistence (isolated temp config)", () => {
   const tmpDir = path.join(os.tmpdir(), `zulvako_v993_cfg_${crypto.randomBytes(4).toString("hex")}`);
@@ -116,17 +90,17 @@ test("v9.9.3 Pulse X 5-way user config persistence (isolated temp config)", () =
   const prev = process.env.ZULVAKO_PULSE_CONFIG_PATH;
   process.env.ZULVAKO_PULSE_CONFIG_PATH = cfgPath;
   try {
-    const defCfg = loadPulseConfig();
+    const defCfg = loadVeloConfig();
     assert.equal(defCfg.pulse_x_enabled, true);
     assert.equal(defCfg.hud_enabled, false);
 
-    const saved = savePulseConfig({ hud_enabled: false, hud_sound_enabled: false, hud_animation_quality: "balanced" });
+    const saved = saveVeloConfig({ hud_enabled: false, hud_sound_enabled: false, hud_animation_quality: "balanced" });
     assert.equal(saved.hud_enabled, false);
     assert.equal(saved.hud_sound_enabled, false);
     assert.equal(saved.hud_animation_quality, "balanced");
     assert.ok(fs.existsSync(cfgPath));
 
-    const reloaded = loadPulseConfig();
+    const reloaded = loadVeloConfig();
     assert.equal(reloaded.hud_enabled, false);
     assert.equal(reloaded.hud_sound_enabled, false);
     assert.equal(reloaded.hud_animation_quality, "balanced");

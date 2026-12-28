@@ -7,9 +7,7 @@ export function collectActionsForSpec(kernel, spec) {
       const hd = kernel.hostEngine.domains.get(hName);
       if (!hd) continue;
       for (const op of hd.operations.keys()) {
-        if ((spec.name === "Web" || spec.name === "Workspace") && hName === "Orbit") actions.add(`orbit_${op}`);
-        else if ((spec.name === "Web" || spec.name === "Workspace") && hName === "LinkedIn") actions.add(`linkedin_${op}`);
-        else actions.add(op);
+        actions.add(op);
       }
     }
     for (const sName of spec.studioSubdomains || []) {
@@ -29,7 +27,7 @@ export function buildToolsList(kernel, options = {}) {
       return [
         {
           name: "search",
-          description: "Busca acciones en los 6 dominios (desktop, terminal, files, docs, browser, system) y devuelve firmas .d.ts.",
+          description: "Busca acciones en los 6 dominios (velo/desktop, terminal, files, docs, browser, system) y devuelve firmas .d.ts.",
           inputSchema: {
             type: "object",
             properties: {
@@ -42,7 +40,7 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "execute",
-          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): desktop.*, pulse(steps), sh(), files.*, docs.*, browser.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
+          description: "Ejecuta JS async multi-paso (compact: true para ahorrar tokens): velo.* (alias desktop.*), sh(), files.*, docs.*, browser.*, sys.*, web.*, batch(), parallel(), state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],
@@ -76,7 +74,7 @@ export function buildToolsList(kernel, options = {}) {
         },
         {
           name: "Code",
-          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, pulse, desktop.*, files.*, docs.*, browser.*, state.*, jobs.*.",
+          description: "Ejecución JS async en sandbox node:vm blindado (usa compact: true para respuestas mínimas) con sh, velo.*/desktop.*, files.*, docs.*, browser.*, state.*, jobs.*.",
           inputSchema: {
             type: "object",
             required: ["code"],

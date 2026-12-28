@@ -8,11 +8,11 @@ import { runCli, runStatus } from "../src/cli/init-cli.mjs";
 import { createUi } from "../src/cli/terminal-ui.mjs";
 import { VERSION } from "../host/src/version.mjs";
 import {
-  applyPulseConfigLive,
-  callPulseXService,
-  ensurePulseXService,
-  loadPulseConfig,
-} from "../src/plus/pulse-x-domain.mjs";
+  applyVeloConfigLive,
+  callVeloService,
+  ensureVeloService,
+  loadVeloConfig,
+} from "../src/plus/velo-domain.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -76,9 +76,9 @@ async function handleShunxCommand(rest, ui, isJson) {
   const arg2 = (rest[1] || "").toLowerCase();
 
   if (sub === "on" || sub === "off" || sub === "toggle") {
-    const cur = loadPulseConfig();
+    const cur = loadVeloConfig();
     const targetOn = sub === "toggle" ? !cur.pulse_x_enabled : sub === "on";
-    const applied = await applyPulseConfigLive(
+    const applied = await applyVeloConfigLive(
       { pulse_x_enabled: targetOn, hud_enabled: targetOn, show_feedback: targetOn },
       { stopDaemonWhenDisabled: !targetOn, startDaemonWhenEnabled: targetOn }
     );
@@ -91,9 +91,9 @@ async function handleShunxCommand(rest, ui, isJson) {
   }
 
   if (sub === "hud") {
-    const cur = loadPulseConfig();
+    const cur = loadVeloConfig();
     const targetHud = arg2 === "on" ? true : arg2 === "off" ? false : !cur.hud_enabled;
-    const applied = await applyPulseConfigLive(
+    const applied = await applyVeloConfigLive(
       { hud_enabled: targetHud, ...(targetHud ? { pulse_x_enabled: true } : {}), show_feedback: targetHud },
       { startDaemonWhenEnabled: targetHud }
     );
@@ -106,9 +106,9 @@ async function handleShunxCommand(rest, ui, isJson) {
   }
 
   if (sub === "sound") {
-    const cur = loadPulseConfig();
+    const cur = loadVeloConfig();
     const targetSnd = arg2 === "on" ? true : arg2 === "off" ? false : !cur.hud_sound_enabled;
-    const applied = await applyPulseConfigLive({ hud_sound_enabled: targetSnd });
+    const applied = await applyVeloConfigLive({ hud_sound_enabled: targetSnd });
     console.log(
       isJson
         ? JSON.stringify(applied, null, 2)
@@ -118,8 +118,8 @@ async function handleShunxCommand(rest, ui, isJson) {
   }
 
   if (sub === "start") {
-    await applyPulseConfigLive({ pulse_x_enabled: true });
-    const st = await ensurePulseXService();
+    await applyVeloConfigLive({ pulse_x_enabled: true });
+    const st = await ensureVeloService();
     console.log(
       isJson
         ? JSON.stringify(st, null, 2)
@@ -129,24 +129,24 @@ async function handleShunxCommand(rest, ui, isJson) {
   }
 
   if (sub === "stop") {
-    await callPulseXService("/shutdown", {}, 2000).catch(() => {});
+    await callVeloService("/shutdown", {}, 2000).catch(() => {});
     console.log(isJson ? JSON.stringify({ ok: true, stopped: true }) : `${ui.badge("OK")} ShunX detenido.`);
     return;
   }
 
   if (sub === "restart") {
-    await callPulseXService("/shutdown", {}, 2000).catch(() => {});
+    await callVeloService("/shutdown", {}, 2000).catch(() => {});
     await new Promise((r) => {
       const t = setTimeout(r, 350);
       t.unref?.();
     });
-    const st = await ensurePulseXService();
+    const st = await ensureVeloService();
     console.log(isJson ? JSON.stringify(st, null, 2) : `${ui.badge("OK")} ShunX reiniciado v${st.version}`);
     return;
   }
 
-  const cfg = loadPulseConfig();
-  const st = cfg.pulse_x_enabled ? await callPulseXService("/health", {}, 1500).catch(() => null) : null;
+  const cfg = loadVeloConfig();
+  const st = cfg.pulse_x_enabled ? await callVeloService("/health", {}, 1500).catch(() => null) : null;
   console.log(
     isJson
       ? JSON.stringify({ ok: Boolean(st?.ok), config: cfg, service: st }, null, 2)

@@ -1,9 +1,31 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isBinaryAvailable } from "../remote/tunnel-adapter.mjs";
-import { generateReleaseManifest } from "../../scripts/package-pulse-x.mjs";
+
+function generateVeloReleaseManifest({ publishDir, outDir } = {}) {
+  const dir = publishDir || path.join(ROOT_DIR, "services", "velo-service", "bin", "publish");
+  const exe = path.join(dir, "SakiroVelo.exe");
+  if (!fs.existsSync(exe)) {
+    return { ok: false, error: `SakiroVelo.exe no encontrado en ${exe}` };
+  }
+  const sha256 = crypto.createHash("sha256").update(fs.readFileSync(exe)).digest("hex");
+  const manifest = {
+    engine: "SakiroVelo",
+    version: "3.0.0",
+    binary: "SakiroVelo.exe",
+    bytes: fs.statSync(exe).size,
+    sha256,
+    generated_at: new Date().toISOString(),
+  };
+  if (outDir) {
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, "velo-release-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  }
+  return { ok: true, manifest };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(__dirname, "..", "..");
@@ -163,8 +185,8 @@ export function runStatus({ clientPaths = null } = {}) {
     clients[name] = { path: cfgPath, exists, configured };
   }
 
-  const shunxExe = path.join(ROOT_DIR, "services", "shunx-service", "bin", "publish", "SakiroShunX.exe");
-  const legacyPulseExe = path.join(ROOT_DIR, "services", "pulse-x-service", "bin", "publish", "ZulvakoPulseX.exe");
+  const shunxExe = path.join(ROOT_DIR, "services", "velo-service", "bin", "publish", "SakiroVelo.exe");
+  const legacyPulseExe = path.join(ROOT_DIR, "services", "velo-service", "bin", "publish", "SakiroVelo.exe");
   const resolvedExe = fs.existsSync(shunxExe) ? shunxExe : legacyPulseExe;
   const motionModules = path.join(ROOT_DIR, "studio", "scripts", "motionweb", "node_modules");
 
@@ -233,7 +255,7 @@ Uso:
   if (opts.command === "status") {
     res = runStatus();
   } else if (opts.command === "release-manifest") {
-    res = generateReleaseManifest({ publishDir: opts.publishDir, outDir: opts.outDir });
+    res = generateVeloReleaseManifest({ publishDir: opts.publishDir, outDir: opts.outDir });
   } else if (opts.command === "init") {
     res = runInit({
       clients: opts.clients,

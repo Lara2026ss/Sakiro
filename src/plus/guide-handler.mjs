@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { getSecurityProfile, validateSafePath } from "../../host/src/security/index.mjs";
 import { zodSchemaToSimpleJson } from "../../host/src/engine.mjs";
 import { SIMPLE_ACTIONS } from "./simple-actions.mjs";
-import { PULSE_X_ACTIONS, PULSE_X_LEGACY_ALIASES } from "./pulse-x-domain.mjs";
+import { VELO_ACTIONS } from "./velo-domain.mjs";
 import { getSnippetsDir } from "./snippet-store.mjs";
 import { cleanStaleTempArtifacts } from "./temp-gc.mjs";
 import { CLOUDFLARE_TOOL_NAMES, COMPACT_TOOL_NAMES } from "./domain-specs.mjs";
@@ -28,8 +28,8 @@ const V7_TOPICS = {
   describe: { domain: "Code", action: "describe", description: "Devuelve firmas TypeScript (.d.ts) granulares para un target ('Dominio', 'Dominio.accion') o lista targets[] con límite max_chars." },
   snippet: { domain: "Code", action: "snippet", description: "Administra macros JS reutilizables (op: 'save' | 'list' | 'get' | 'run' | 'delete')." },
   batch: { domain: "Code", action: "batch", description: "Ejecuta un arreglo de llamadas { domain, action, args } secuencialmente o en paralelo (también disponible como await batch(calls) dentro de execute)." },
-  pulse_x: { domain: "Workspace", action: "pulse_run", description: "Motor nativo Windows .NET 10 headless (ShunX) con percepción semántica desktop.understand() (UIA + OCR fusionados) y ráfagas rápidas." },
-  understand: { domain: "Workspace", action: "pulse_see", description: "Comprensión semántica total de Windows sin píxeles (await desktop.understand()): fusiona árbol UIA + Windows OCR + jerarquía espacial + estado de controles + readable_outline." },
+  pulse_x: { domain: "Workspace", action: "velo_run", description: "Motor nativo Windows .NET 10 headless (ShunX) con percepción semántica desktop.understand() (UIA + OCR fusionados) y ráfagas rápidas." },
+  understand: { domain: "Workspace", action: "velo_see", description: "Comprensión semántica total de Windows sin píxeles (await desktop.understand()): fusiona árbol UIA + Windows OCR + jerarquía espacial + estado de controles + readable_outline." },
   warm_shell: { domain: "Terminal", action: "run", description: "Sesión PowerShell persistente pre-calentada por defecto (default_session ~25-80ms, aislamiento de cwd, UTF-8 garantizado y escape shell:'cold')." },
   code_mode: { domain: "Code", action: "execute", description: "Cloudflare Code Mode puro (2 tools: search + execute) con acceso completo a los 6 Mega-Dominios." },
   security_profile: { domain: "System", action: "get_environment_info", description: "Política Personal sin fricción por defecto (permite shutdown programado, ajustes de usuario y paquetes; bloquea solo riesgo catastrófico irreversible con código humano de 6 caracteres)." },
@@ -299,12 +299,12 @@ export default {
       }
     }
     const pwsh = detectPwsh();
-    const cuStatus = await PULSE_X_ACTIONS.pulse_service.handler({ mode: "status", auto_start: false });
+    const cuStatus = await VELO_ACTIONS.velo_service.handler({ mode: "status", auto_start: false });
 
     const actionsTaken = [];
     const repairCommands = [];
     if (!cuStatus.data?.service_exe_exists) {
-      repairCommands.push("dotnet publish services/shunx-service -c Release -r win-x64 --self-contained true -o services/shunx-service/bin/publish");
+      repairCommands.push("dotnet publish services/velo-service -c Release -r win-x64 --self-contained true -o services/velo-service/bin/publish");
     }
 
     if (params.fix === true) {
@@ -362,7 +362,7 @@ export default {
 
   if (act === "explain" || params.operation || params.action_name || params.topic) {
     const opQuery = String(params.operation || params.action_name || params.topic || "").trim();
-    const normalized = PULSE_X_LEGACY_ALIASES[opQuery] || opQuery;
+    const normalized = opQuery;
     if (V7_TOPICS[normalized.toLowerCase()]) {
       return {
         ok: true,
@@ -373,13 +373,13 @@ export default {
         error: null,
       };
     }
-    if (PULSE_X_ACTIONS[normalized]) {
+    if (VELO_ACTIONS[normalized]) {
       return {
         ok: true,
         success: true,
         domain: "Guide",
         action: "explain",
-        data: { domain: "Workspace", action: normalized, engine: "pulse-x", description: PULSE_X_ACTIONS[normalized].description },
+        data: { domain: "Workspace", action: normalized, engine: "pulse-x", description: VELO_ACTIONS[normalized].description },
         error: null,
       };
     }

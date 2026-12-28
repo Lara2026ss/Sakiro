@@ -6,7 +6,7 @@
  */
 
 import { SIMPLE_ACTIONS } from "../simple-actions.mjs";
-import { PULSE_X_ACTIONS } from "../pulse-x-domain.mjs";
+import { VELO_ACTIONS } from "../velo-domain.mjs";
 import { SYNONYM_GROUPS, RUNTIME_HELPERS } from "../dts-synonyms.mjs";
 
 import { normalizeText, tokenize, expandTokens, getActionMeta, buildUsageExample, safeIdent, buildActionDtsLine } from "./formatters.mjs";

@@ -16,7 +16,7 @@ import { registerAllDomains as registerHostDomains } from "../../host/src/domain
 import { closeAllShellSessions, scheduleShellPrewarm } from "../../host/src/domains/shell-session.mjs";
 import { SIMPLE_ACTIONS } from "./simple-actions.mjs";
 import { runCodeMode, runBatchMode, runCodeSearch, runCodeDescribe, runCodeSnippet } from "./code-mode.mjs";
-import { PULSE_X_ACTIONS, PULSE_X_LEGACY_ALIASES } from "./pulse-x-domain.mjs";
+import { VELO_ACTIONS } from "./velo-domain.mjs";
 import { JobManager } from "./job-manager.mjs";
 import { SessionStore } from "./session-store.mjs";
 import {

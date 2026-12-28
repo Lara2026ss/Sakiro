@@ -22,7 +22,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { getSecurityProfile } from "./host/src/security/index.mjs";
-import { notifyHudStateBestEffort, ensurePulseXService } from "./src/plus/pulse-x-domain.mjs";
+import { ensureVeloService } from "./src/plus/velo-domain.mjs";
 import { detectHudForToolCall, getAgentBaseIcon } from "./src/plus/hud-icon-detector.mjs";
 import {
   PLUS_PRODUCT_NAME,
@@ -175,27 +175,6 @@ export function createZulvakoMcpServer(kernel, options = {}) {
               } catch {}
             }
           : null;
-      const detectedHud = detectHudForToolCall({ name, args, isRemote });
-      const hudIcon = detectedHud.icon;
-      const hudLabel = detectedHud.label;
-      isPulseOwnHud = name === "Workspace" && ["pulse_run", "pulse_record", "desktop_run", "desktop_record"].includes(String(args?.action || ""));
-      if (!isPulseOwnHud) {
-        notifyHudStateBestEffort("thinking", hudLabel, {
-          isRemote,
-          source: clientSource,
-          source_client: lease.source_client,
-          parent_session_id: lease.parent_session_id,
-          agent_id: lease.agent_id,
-          agentId: lease.agent_id,
-          role: lease.role,
-          icon: hudIcon,
-          ttlMs: 45000,
-          agents: activeCount,
-          pillHidden: false,
-          stayStandby: isRemote,
-          standbyMs: 40000,
-        }).catch(() => {});
-      }
       envelope = await kernel.execute(name, args || {}, {
         signal: extra?.signal,
         onProgress,
@@ -216,21 +195,6 @@ export function createZulvakoMcpServer(kernel, options = {}) {
       });
     } finally {
       agentRegistry.releaseLease(lease);
-    }
-    if (!isPulseOwnHud) {
-      const ok = envelope?.ok !== false && envelope?.success !== false;
-      notifyHudStateBestEffort(ok ? "done" : "error", ok ? "Listo" : "Error", {
-        isRemote,
-        source: clientSource,
-        source_client: lease.source_client,
-        parent_session_id: lease.parent_session_id,
-        agent_id: lease.agent_id,
-        agentId: lease.agent_id,
-        role: lease.role,
-        icon: getAgentBaseIcon(isRemote),
-        stayStandby: isRemote,
-        standbyMs: 40000,
-      }).catch(() => {});
     }
 
     let images = [];
@@ -382,11 +346,11 @@ export function createZulvakoMcpServer(kernel, options = {}) {
       return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(res.data, null, 2) }] };
     }
     if (uri === "zulvako://pulse/windows") {
-      const st = await kernel.execute("Workspace", { action: "pulse_service", args: { mode: "status", auto_start: false } });
+      const st = await kernel.execute("Workspace", { action: "velo_service", args: { mode: "status", auto_start: false } });
       if (!st?.data?.service_running) {
         return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify({ running: false, windows: [] }, null, 2) }] };
       }
-      const winRes = await kernel.execute("Workspace", { action: "pulse_see", args: { what: "windows" } });
+      const winRes = await kernel.execute("Workspace", { action: "velo_see", args: { what: "windows" } });
       return {
         contents: [
           {
@@ -575,7 +539,7 @@ async function main() {
       String(process.env.ZULVAKO_PULSE_HUD || "").toLowerCase() !== "off" &&
       String(process.env.ZULVAKO_LIVE_WATCHER || "").toLowerCase() !== "off"
     ) {
-      ensurePulseXService().catch(() => {});
+      ensureVeloService().catch(() => {});
     }
   });
   const transport = new StdioServerTransport();

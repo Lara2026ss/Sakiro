@@ -15,7 +15,7 @@ import { validateSafePath } from "../../../host/src/security/guards.mjs";
 import { redactData, redactString } from "../../../host/src/security/redactor.mjs";
 import { searchCatalogDts, describeTargetsDts, validateActionArgs } from "../dts-generator.mjs";
 import { saveSnippet, listSnippets, getSnippet, deleteSnippet } from "../snippet-store.mjs";
-import { ensurePulseXService } from "../pulse-x-domain.mjs";
+import { ensureVeloService } from "../velo-domain.mjs";
 import {
   readFileLines,
   patchFileText,
@@ -246,30 +246,30 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
 
       if (kind === "desktop") {
         const method = String(arg1 || "");
-        const skipAutoStart = method === "stop" || (method === "hud" && parsedArgs.enabled === false && !parsedArgs.toggle);
+        const skipAutoStart = method === "stop";
         if (!skipAutoStart) {
-          await ensurePulseXService();
+          await ensureVeloService();
         }
         let res;
-        if (method === "status") res = await plusKernel.execute("Workspace", { action: "pulse_service", args: { mode: "status", auto_start: true } }, execCtx);
-        else if (method === "hud") res = await plusKernel.execute("Workspace", { action: "pulse_service", args: { mode: "hud_config", ...parsedArgs } }, execCtx);
-        else if (method === "understand") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "understand", ...parsedArgs } }, execCtx);
-        else if (method === "windows") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "windows", title_filter: parsedArgs.titleFilter || "" } }, execCtx);
-        else if (method === "launch") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "launch", ...parsedArgs } }, execCtx);
-        else if (method === "focus") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "focus", ...parsedArgs } }, execCtx);
-        else if (method === "close") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "close", ...parsedArgs } }, execCtx);
-        else if (method === "captureScreen") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "capture", ...parsedArgs } }, execCtx);
-        else if (method === "viewImage" || method === "inspectImage") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "image", ...parsedArgs } }, execCtx);
-        else if (method === "ocr") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "ocr", compact: true, include_text: true, ...parsedArgs } }, execCtx);
-        else if (method === "scanRegions") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "scan_regions", ...parsedArgs } }, execCtx);
-        else if (method === "sceneMap") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "scene_map", ...parsedArgs } }, execCtx);
-        else if (method === "findColorBlobs") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "find_color_blobs", ...parsedArgs } }, execCtx);
-        else if (method === "captureDiff") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "capture_diff", ...parsedArgs } }, execCtx);
-        else if (method === "findHotbar") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "find_hotbar", ...parsedArgs } }, execCtx);
-        else if (method === "perceive") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "perceive", ...parsedArgs } }, execCtx);
-        else if (method === "delta") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "delta", ...parsedArgs } }, execCtx);
-        else if (method === "findSemantic") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "find_semantic", ...parsedArgs } }, execCtx);
-        else if (method === "inspect") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "inspect_semantic", ...parsedArgs } }, execCtx);
+        if (method === "status") res = await plusKernel.execute("Workspace", { action: "velo_service", args: { mode: "status", auto_start: true } }, execCtx);
+        else if (method === "run") res = await plusKernel.execute("Workspace", { action: "velo_run", args: parsedArgs }, execCtx);
+        else if (method === "understand") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "understand", ...parsedArgs } }, execCtx);
+        else if (method === "windows") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "windows", title_filter: parsedArgs.titleFilter || "" } }, execCtx);
+        else if (method === "launch") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "launch", ...parsedArgs } }, execCtx);
+        else if (method === "focus") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "focus", ...parsedArgs } }, execCtx);
+        else if (method === "close") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "close", ...parsedArgs } }, execCtx);
+        else if (method === "captureScreen") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "capture", ...parsedArgs } }, execCtx);
+        else if (method === "viewImage" || method === "inspectImage") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "image", ...parsedArgs } }, execCtx);
+        else if (method === "ocr") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "ocr", compact: true, include_text: true, ...parsedArgs } }, execCtx);
+        else if (method === "scanRegions") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "scan_regions", ...parsedArgs } }, execCtx);
+        else if (method === "sceneMap") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "scene_map", ...parsedArgs } }, execCtx);
+        else if (method === "findColorBlobs") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "find_color_blobs", ...parsedArgs } }, execCtx);
+        else if (method === "captureDiff") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "capture_diff", ...parsedArgs } }, execCtx);
+        else if (method === "findHotbar") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "find_hotbar", ...parsedArgs } }, execCtx);
+        else if (method === "perceive") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "perceive", ...parsedArgs } }, execCtx);
+        else if (method === "delta") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "delta", ...parsedArgs } }, execCtx);
+        else if (method === "findSemantic") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "find_semantic", ...parsedArgs } }, execCtx);
+        else if (method === "inspect") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "inspect_semantic", ...parsedArgs } }, execCtx);
         else if (method === "live") {
           const op = String(parsedArgs.op || "status").toLowerCase();
           const whatMap = {
@@ -283,21 +283,21 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
             watch: "live_watch",
           };
           const what = whatMap[op] || "live_status";
-          res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what, ...parsedArgs } }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what, ...parsedArgs } }, execCtx);
         }
-        else if (method === "watch") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "burst", ...parsedArgs } }, execCtx);
+        else if (method === "watch") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "burst", ...parsedArgs } }, execCtx);
         else if (method === "see") {
           if (String(parsedArgs.mode || parsedArgs.what || "").toLowerCase() === "semantic" || String(parsedArgs.mode || "").toLowerCase() === "understand") {
-            res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "understand", ...parsedArgs } }, execCtx);
+            res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "understand", ...parsedArgs } }, execCtx);
           } else {
             const hasTarget = Boolean(parsedArgs.window_title || parsedArgs.hwnd || parsedArgs.window);
             if (hasTarget) {
-              res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "all", ...parsedArgs } }, execCtx);
+              res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "all", ...parsedArgs } }, execCtx);
             } else {
             const [wins, cap, ocr] = await Promise.all([
-              plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "windows" } }, execCtx),
-              plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "capture", monitor: parsedArgs.monitor || "primary", ...parsedArgs } }, execCtx),
-              plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "ocr", compact: true, include_text: true } }, execCtx),
+              plusKernel.execute("Workspace", { action: "velo_see", args: { what: "windows" } }, execCtx),
+              plusKernel.execute("Workspace", { action: "velo_see", args: { what: "capture", monitor: parsedArgs.monitor || "primary", ...parsedArgs } }, execCtx),
+              plusKernel.execute("Workspace", { action: "velo_see", args: { what: "ocr", compact: true, include_text: true } }, execCtx),
             ]);
             const ocrText =
               typeof ocr?.data?.text === "string" && ocr.data.text
@@ -309,7 +309,7 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
                 ok: cap.ok || wins.ok,
                 success: cap.ok || wins.ok,
                 domain: "Workspace",
-                action: "pulse_see",
+                action: "velo_see",
                 data: {
                   windows: wins.data?.windows || [],
                   capture: cap.data || null,
@@ -320,35 +320,35 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
             }
           }
         }
-        else if (method === "pastePrompt") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "paste_prompt", ...parsedArgs } }, execCtx);
-        else if (method === "typeInstant") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "type_instant", ...parsedArgs } }, execCtx);
-        else if (method === "sendKeys") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "send_keys", ...parsedArgs } }, execCtx);
-        else if (method === "clickText") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "click_text", ...parsedArgs } }, execCtx);
-        else if (method === "findTarget") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "find_target", ...parsedArgs } }, execCtx);
+        else if (method === "pastePrompt") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "paste_prompt", ...parsedArgs } }, execCtx);
+        else if (method === "typeInstant") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "type_instant", ...parsedArgs } }, execCtx);
+        else if (method === "sendKeys") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "send_keys", ...parsedArgs } }, execCtx);
+        else if (method === "clickText") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "click_text", ...parsedArgs } }, execCtx);
+        else if (method === "findTarget") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "find_target", ...parsedArgs } }, execCtx);
         else if (method === "mouse") {
           const op = String(parsedArgs.op || "click");
-          res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: op, ...parsedArgs } }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: op, ...parsedArgs } }, execCtx);
         }
         else if (method === "keys") {
           const op = String(parsedArgs.op || "hold_status");
-          res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: op, ...parsedArgs } }, execCtx);
+          res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: op, ...parsedArgs } }, execCtx);
         }
-        else if (method === "record") res = await plusKernel.execute("Workspace", { action: "pulse_record", args: parsedArgs }, execCtx);
+        else if (method === "record") res = await plusKernel.execute("Workspace", { action: "velo_record", args: parsedArgs }, execCtx);
         else if (method === "minecraft") {
           const mcBridge = createMinecraftBridge({ plusKernel, execCtx });
           const mcRes = await mcBridge(String(parsedArgs.mc_action || ""), parsedArgs.mc_args || {});
           res = { ok: Boolean(mcRes?.ok !== false), success: Boolean(mcRes?.ok !== false), domain: "Workspace", action: `minecraft.${parsedArgs.mc_action || ""}`, data: mcRes };
         }
-        else if (method === "pulse_run") res = await plusKernel.execute("Workspace", { action: "pulse_run", args: parsedArgs }, execCtx);
+        else if (method === "velo_run") res = await plusKernel.execute("Workspace", { action: "velo_run", args: parsedArgs }, execCtx);
         else if (method === "window_op") {
           const { op, base, opts } = parsedArgs;
-          if (op === "snapshot") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "snapshot", ...base, ...opts } }, execCtx);
-          else if (op === "readText") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "text", ...base } }, execCtx);
-          else if (op === "capture") res = await plusKernel.execute("Workspace", { action: "pulse_see", args: { what: "capture", ...base, ...opts } }, execCtx);
-          else if (op === "waitFor") res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: "wait", ...base, ...opts } }, execCtx);
-          else res = await plusKernel.execute("Workspace", { action: "pulse_act", args: { do: op, ...base, ...opts } }, execCtx);
+          if (op === "snapshot") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "snapshot", ...base, ...opts } }, execCtx);
+          else if (op === "readText") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "text", ...base } }, execCtx);
+          else if (op === "capture") res = await plusKernel.execute("Workspace", { action: "velo_see", args: { what: "capture", ...base, ...opts } }, execCtx);
+          else if (op === "waitFor") res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: "wait", ...base, ...opts } }, execCtx);
+          else res = await plusKernel.execute("Workspace", { action: "velo_act", args: { do: op, ...base, ...opts } }, execCtx);
         } else {
-          throw new Error(`Método desktop desconocido: ${method}`);
+          throw new Error(`Método velo/desktop desconocido: ${method}`);
         }
         const vmRes = collectImagesFromEnvelope(res);
         return JSON.stringify(redactData(vmRes?.data ?? vmRes));
@@ -436,15 +436,15 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
         } else if (name === "workspace.bootstrap") {
           res = await plusKernel._runWithSecurity("Workspace", "bootstrap", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () =>
             workspaceBootstrap(parsedArgs.path, parsedArgs, {
-              getPulseStatus: async () => (await plusKernel.execute("Workspace", { action: "pulse_service", args: { mode: "status", auto_start: false } }, execCtx))?.data,
+              getPulseStatus: async () => (await plusKernel.execute("Workspace", { action: "velo_service", args: { mode: "status", auto_start: false } }, execCtx))?.data,
               getCdpStatus: async () => (await plusKernel.execute("Web", { action: "cdp_status", args: {} }, execCtx))?.data,
             }), execCtx);
         } else if (name === "files.readBatch") {
           res = await plusKernel._runWithSecurity("Workspace", "files_read_batch", RiskLevel.READ, parsedArgs, execCtx?.hostMeta || {}, async () =>
             filesReadBatch(parsedArgs.requests, parsedArgs), execCtx);
-        } else if (name === "pulse") {
-          await ensurePulseXService();
-          res = await plusKernel.execute("Workspace", { action: "pulse_run", args: parsedArgs }, execCtx);
+        } else if (name === "velo.run") {
+          await ensureVeloService();
+          res = await plusKernel.execute("Workspace", { action: "velo_run", args: parsedArgs }, execCtx);
         } else if (name === "files.read") {
           res = await plusKernel.execute("Workspace", { action: "quick_read", args: parsedArgs }, execCtx);
         } else if (name === "files.write") {

@@ -63,6 +63,14 @@ export const VM_PREFIX_PART1 = `(function(__bridgeCall, __hostLog) {
     };
     const desktop = {
       status: () => invoke("desktop", "status", "", {}),
+      run: (stepsOrCode, opts = {}) => {
+        const payload = Array.isArray(stepsOrCode)
+          ? { steps: stepsOrCode, ...(opts || {}) }
+          : typeof stepsOrCode === "string"
+          ? { code: stepsOrCode, ...(opts || {}) }
+          : { ...(stepsOrCode || {}), ...(opts || {}) };
+        return invoke("shortcut", "velo.run", "", payload);
+      },
       windows: (titleFilter = "") => invoke("desktop", "windows", "", { titleFilter }),
       launch: (exe, opts = {}) => invoke("desktop", "launch", "", { exe, ...opts }),
       focus: (selector, opts = {}) => invoke("desktop", "focus", "", typeof selector === "number" ? { hwnd: selector, ...opts } : typeof selector === "string" ? { window_title: selector, ...opts } : { ...(selector || {}), ...opts }),
@@ -81,7 +89,7 @@ export const VM_PREFIX_PART1 = `(function(__bridgeCall, __hostLog) {
         const basePath = base?.baseline_path || base?.data?.baseline_path || "";
         const actRes = typeof action === "function"
           ? await action()
-          : await invoke("shortcut", "pulse", "", { steps: Array.isArray(action) ? action : [action], ...winFilter });
+          : await invoke("shortcut", "velo.run", "", { steps: Array.isArray(action) ? action : [action], ...winFilter });
         const timeoutMs = Math.max(150, Math.min(10_000, Number(o.timeout_ms || 1500)));
         const pollMs = Math.max(40, Math.min(400, Number(o.poll_ms || 90)));
         const deadline = Date.now() + timeoutMs;

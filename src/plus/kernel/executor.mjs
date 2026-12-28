@@ -2,7 +2,7 @@ import { RiskLevel, createErrorEnvelope } from "../../../host/src/contracts.mjs"
 import { redactData } from "../../../host/src/security/index.mjs";
 import { SIMPLE_ACTIONS } from "../simple-actions.mjs";
 import { runCodeMode, runBatchMode, runCodeSearch, runCodeDescribe, runCodeSnippet } from "../code-mode.mjs";
-import { PULSE_X_ACTIONS, PULSE_X_LEGACY_ALIASES } from "../pulse-x-domain.mjs";
+import { VELO_ACTIONS } from "../velo-domain.mjs";
 import { buildStructuredError, recordFlightEntry } from "../diagnostics.mjs";
 
 export async function executeKernelTool(kernel, toolName, rawArgs = {}, ctx = {}) {
@@ -189,13 +189,12 @@ export async function executeKernelTool(kernel, toolName, rawArgs = {}, ctx = {}
     }
 
     if (toolName === "Workspace") {
-      const pulseAct = PULSE_X_LEGACY_ALIASES[resolvedAction] || resolvedAction;
-      if (PULSE_X_ACTIONS[pulseAct]) {
+      if (VELO_ACTIONS[resolvedAction]) {
         const svcMode = String(mergedParams.mode || "status").toLowerCase();
         const actDo = String(mergedParams.do || mergedParams.act || "click").toLowerCase();
-        const isSensitive = (pulseAct === "pulse_service" && (svcMode === "stop" || svcMode === "launch_vdd")) || (pulseAct === "pulse_act" && actDo === "close" && mergedParams.force === true);
-        const risk = pulseAct === "pulse_see" || (pulseAct === "pulse_service" && !isSensitive) ? RiskLevel.READ : isSensitive ? RiskLevel.SENSITIVE : RiskLevel.WRITE;
-        return kernel._runWithSecurity("Workspace", pulseAct, risk, mergedParams, hostMeta, () => PULSE_X_ACTIONS[pulseAct].handler(mergedParams, ctx), ctx);
+        const isSensitive = (resolvedAction === "velo_service" && (svcMode === "stop" || svcMode === "launch_vdd")) || (resolvedAction === "velo_act" && actDo === "close" && mergedParams.force === true);
+        const risk = resolvedAction === "velo_see" || (resolvedAction === "velo_service" && !isSensitive) ? RiskLevel.READ : isSensitive ? RiskLevel.SENSITIVE : RiskLevel.WRITE;
+        return kernel._runWithSecurity("Workspace", resolvedAction, risk, mergedParams, hostMeta, () => VELO_ACTIONS[resolvedAction].handler(mergedParams, ctx), ctx);
       }
     }
 

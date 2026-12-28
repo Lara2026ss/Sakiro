@@ -77,7 +77,7 @@ test("handleLiveStreamRequest: enforces 401/403/503 and loopback security withou
 });
 
 test("Pulse X C# contracts: auto_resize, ignore_regions, FindHotbar, RGB range, numeric_mode, voxel_diff, LiveFrameHub", () => {
-  const fv = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Capture/FastVisionEngine.cs"), "utf8");
+  const fv = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Capture/FastVisionEngine.cs"), "utf8");
   assert.ok(fv.includes("autoResize"), "captureDiff must support auto_resize");
   assert.ok(fv.includes("baseline_resized"), "captureDiff must report baseline_resized");
   assert.ok(fv.includes("ignore_regions"), "captureDiff must support ignore_regions");
@@ -89,11 +89,11 @@ test("Pulse X C# contracts: auto_resize, ignore_regions, FindHotbar, RGB range, 
   }
   assert.ok(fv.includes("voxel_diff"), "SceneMap must support voxel_diff palette");
 
-  const ocr = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Ocr/WindowsOcrEngine.cs"), "utf8");
+  const ocr = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Ocr/WindowsOcrEngine.cs"), "utf8");
   assert.ok(ocr.includes("NormalizeNumericToken"), "WindowsOcrEngine must implement numeric_mode normalization");
   assert.ok(ocr.includes("raw_text") && ocr.includes("normalized_text"), "numeric_mode must emit raw_text and normalized_text");
 
-  const live = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Capture/LiveFrameHub.cs"), "utf8");
+  const live = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Capture/LiveFrameHub.cs"), "utf8");
   assert.ok(live.includes("64L * 1024 * 1024"), "LiveFrameHub must enforce <= 64 MB default RAM cap");
   assert.ok(live.includes("WaitForChangeAsync") && live.includes("WatchAsync"), "LiveFrameHub must expose waitForChange and watch");
 });

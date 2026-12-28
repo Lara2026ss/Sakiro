@@ -49,7 +49,7 @@ test("Guide, Workspace quick_read, Terminal and Web routing work cleanly", async
     assert.equal(ov.data.version, PLUS_VERSION);
     assert.equal(ov.data.domains.length, 6);
 
-    const exPulse = await kernel.execute("Guide", { action: "explain", operation: "pulse_run" });
+    const exPulse = await kernel.execute("Guide", { action: "explain", operation: "velo_run" });
     assert.equal(exPulse.ok, true);
     assert.equal(exPulse.data.engine, "pulse-x");
 
@@ -171,7 +171,7 @@ test("MCP Vision: nested _mcp_images -> ImageContent, VM strip, desktop.see() oc
 
   const origExecute = kernel.execute.bind(kernel);
   kernel.execute = async (domain, params, ctx) => {
-    if (domain === "Workspace" && params?.action === "pulse_see") {
+    if (domain === "Workspace" && params?.action === "velo_see") {
       const what = params?.args?.what;
       if (what === "windows") return { ok: true, success: true, data: { windows: [{ title: "Roblox" }] } };
       if (what === "capture") {

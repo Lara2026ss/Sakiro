@@ -4,7 +4,7 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createZulvakoMcpServer } from "../../../server.mjs";
 import { readBoundedBody } from "../oauth-router.mjs";
 import { readRecentAuditEvents } from "../local-dashboard.mjs";
-import { loadPulseConfig, notifyHudStateBestEffort } from "../../plus/pulse-x-domain.mjs";
+import { loadVeloConfig } from "../../plus/velo-domain.mjs";
 import { getDiagnostics } from "../../plus/diagnostics.mjs";
 import { VERSION } from "../../../host/src/version.mjs";
 
@@ -60,7 +60,7 @@ export function buildAdminStatus(gw) {
           return { count: 0, recent_errors: [] };
         }
       })(),
-      pulseX: { alive: Boolean(gw.pulseXAlive), config: loadPulseConfig() },
+      pulseX: { alive: Boolean(gw.pulseXAlive), config: loadVeloConfig() },
       liveStream: gw.streamAuth ? gw.streamAuth.getStatus() : { enabled: false, active_tokens: 0, active_streams: 0, token_required: true },
       agentRegistry: gw.agentRegistry ? gw.agentRegistry.getSnapshot() : { active_leases: [], known_agents: [], by_source: {} },
       clients: typeof gw.store.listClients === "function" ? gw.store.listClients() : [],

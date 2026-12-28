@@ -122,7 +122,7 @@ export function evaluateRemotePolicy({ domain, action, risk, params = {}, remote
   }
 
   // BALANCED policy
-  if (dom === "Workspace" && (act === "pulse_act" || act === "pulse_run")) {
+  if (dom === "Workspace" && (act === "velo_act" || act === "velo_run")) {
     const isPaste =
       String(params.do || params.act || "").toLowerCase() === "paste_prompt" ||
       (Array.isArray(params.steps) &&

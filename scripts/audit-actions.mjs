@@ -9,7 +9,7 @@
  */
 import { createPlusServer } from "../server.mjs";
 import { SIMPLE_ACTIONS } from "../src/plus/simple-actions.mjs";
-import { PULSE_X_ACTIONS } from "../src/plus/pulse-x-domain.mjs";
+import { VELO_ACTIONS } from "../src/plus/velo-domain.mjs";
 import { searchCatalogDts } from "../src/plus/dts-generator.mjs";
 
 function isValidHandler(fn) {
@@ -52,8 +52,8 @@ async function main() {
 
       // Simple & Pulse X actions
       for (const act of spec.simpleActions || []) {
-        if (domainName === "Workspace" && PULSE_X_ACTIONS[act]) {
-          record(act, "pulse_x", isValidHandler(PULSE_X_ACTIONS[act].handler));
+        if (domainName === "Workspace" && VELO_ACTIONS[act]) {
+          record(act, "pulse_x", isValidHandler(VELO_ACTIONS[act].handler));
         } else if (SIMPLE_ACTIONS[domainName]?.[act]) {
           record(act, "simple", isValidHandler(SIMPLE_ACTIONS[domainName][act].handler));
         } else if (domainName === "Code" || domainName === "Guide") {

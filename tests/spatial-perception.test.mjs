@@ -62,7 +62,7 @@ test("server.mjs strips data URI prefix from base64 _mcp_images and documents re
 });
 
 test("FastVisionEngine uses LockBits without GetPixel and exposes required presets", () => {
-  const cs = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Capture/FastVisionEngine.cs"), "utf8");
+  const cs = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Capture/FastVisionEngine.cs"), "utf8");
   assert.ok(cs.includes("LockBits"), "FastVisionEngine must use LockBits");
   assert.ok(!cs.includes(".GetPixel("), "FastVisionEngine must NOT use GetPixel");
   for (const p of ["roblox_play_blue", "grass_green", "water_blue", "dark_slot", "bright_ui", "DetectVisualInteractiveBoxes"]) {
@@ -71,13 +71,13 @@ test("FastVisionEngine uses LockBits without GetPixel and exposes required prese
 });
 
 test("ScreenCaptureEngine and WindowsOcrEngine expose unified screen coordinate contract", () => {
-  const sce = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Capture/ScreenCaptureEngine.cs"), "utf8");
+  const sce = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Capture/ScreenCaptureEngine.cs"), "utf8");
   assert.ok(sce.includes('space = "screen"'));
   assert.ok(sce.includes("origin_x = r.left"));
   assert.ok(sce.includes("origin_y = r.top"));
   assert.ok(sce.includes("DetectVisualInteractiveBoxes"));
 
-  const ocr = fs.readFileSync(path.join(process.cwd(), "services/pulse-x-service/Ocr/WindowsOcrEngine.cs"), "utf8");
+  const ocr = fs.readFileSync(path.join(process.cwd(), "services/velo-service/Ocr/WindowsOcrEngine.cs"), "utf8");
   assert.ok(ocr.includes("RecognizeWindowWithMetaAsync"));
   assert.ok(ocr.includes("screen_x = l.CenterX"));
   assert.ok(ocr.includes("screen_y = l.CenterY"));
