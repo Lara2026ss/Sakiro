@@ -593,7 +593,7 @@ export async function runCodeMode(plusKernel, params = {}, ctx = {}) {
         ok: true,
         success: true,
         duration_ms: durationMs,
-        ...(shaped.truncated ? { truncated: true } : {}),
+        ...(shaped.truncated ? { truncated: true, output_chars: shaped.output_chars, hint: "Usa max_output_chars mayor o filtra el retorno en JS." } : {}),
         data,
       };
     }

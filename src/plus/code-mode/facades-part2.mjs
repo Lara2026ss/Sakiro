@@ -279,6 +279,14 @@ export const VM_PREFIX_PART2 = `
     sh.bg = (cmd, opts = {}) => invoke("shortcut", "sh.bg", "", { command: String(cmd || ""), ...(opts || {}) });
     sh.pipeline = (steps, opts = {}) => invoke("shortcut", "sh.pipeline", "", { steps: Array.isArray(steps) ? steps : [], ...(opts || {}) });
     sh.git = (op, args = [], opts = {}) => sh.exec("git", [String(op || "status"), ...(Array.isArray(args) ? args : [])], opts);
+    sh.tail = (p, opts = {}) => invoke("zulvako", "Shell", "tail_file", { path: String(p || ""), ...(opts || {}) });
+    sh.batch = async (cmds, opts = {}) => {
+      const list = Array.isArray(cmds) ? cmds : [];
+      if (opts && opts.parallel) return parallel(list.map((c) => () => sh(c, opts)), opts);
+      const out = [];
+      for (const c of list) out.push(await sh(c, opts));
+      return out;
+    };
     sh.closeSession = (session = "default") => invoke("shortcut", "sh.closeSession", "", session === true ? { all: true } : { session: String(session || "default") });
     sh.session = (name = "default") => {
       const sName = String(name || "default");
@@ -294,6 +302,7 @@ export const VM_PREFIX_PART2 = `
     const velo = desktop;
     const files = {
       read: (p, opts = {}) => invoke("shortcut", "files.read", "", { path: String(p || ""), ...(opts || {}) }),
+      toMarkdown: (p, opts = {}) => invoke("zulvako", "Workspace", "file_to_markdown", { path: String(p || ""), ...(opts || {}) }),
       write: (p, content, opts = {}) => invoke("shortcut", "files.write", "", { path: String(p || ""), content: String(content ?? ""), ...(opts || {}) }),
       list: (p = ".", opts = {}) => invoke("shortcut", "files.list", "", { path: String(p || "."), ...(opts || {}) }),
       exists: (p) => invoke("shortcut", "files.exists", "", { path: String(p || "") }),
@@ -338,6 +347,7 @@ export const VM_PREFIX_PART2 = `
     };
     const docs = {
       read: (p, opts = {}) => invoke("shortcut", "files.read", "", { path: String(p || ""), ...(opts || {}) }),
+      toMarkdown: (p, opts = {}) => invoke("zulvako", "Workspace", "file_to_markdown", { path: String(p || ""), ...(opts || {}) }),
       write: (p, opts = {}) => invoke("shortcut", "files.write", "", { path: String(p || ""), ...(opts || {}) }),
       wordRead: (p, opts = {}) => invoke("zulvako", "Workspace", "word_read", { path: String(p || ""), ...(opts || {}) }),
       wordCreate: (p, opts = {}) => invoke("zulvako", "Workspace", "word_create", { path: String(p || ""), ...(opts || {}) }),
@@ -370,6 +380,7 @@ export const VM_PREFIX_PART2 = `
       processes: (opts = {}) => invoke("zulvako", "Machine", "list_processes", opts || {}),
       clipboard: () => invoke("zulvako", "Machine", "get_clipboard", {}),
       env: () => invoke("zulvako", "Machine", "get_environment_info", {}),
+      networkInfo: () => invoke("zulvako", "Machine", "network_info", {}),
       lastErrors: (opts = {}) => invoke("shortcut", "debug.diagnostics", "", { only_errors: true, ...(opts || {}) }),
       services: async (opts = {}) => {
         const filter = typeof opts === "string" ? opts : (opts && (opts.filter || opts.name) || "");
@@ -395,6 +406,13 @@ export const VM_PREFIX_PART2 = `
       keys: () => invoke("state", "keys", "", {}),
       clear: () => invoke("state", "clear", "", {}),
       stats: () => invoke("state", "stats", "", {}),
+      getOrSet: async (key, fn) => {
+        const cur = await invoke("state", "get", "", { key: String(key ?? ""), hasFallback: false });
+        if (cur !== null && cur !== undefined) return cur;
+        const val = typeof fn === "function" ? await fn() : fn;
+        await invoke("state", "set", "", { key: String(key ?? ""), value: val });
+        return val;
+      },
     };
     const browser = {
       status: (opts = {}) => invoke("browser", "status", "", opts || {}),
@@ -422,6 +440,7 @@ export const VM_PREFIX_PART2 = `
       reload: (opts = {}) => invoke("browser", "reload", "", opts || {}),
       elementShot: (opts = {}) => invoke("browser", "element_shot", "", typeof opts === "string" ? { selector: opts } : (opts || {})),
       audit: (opts = {}) => invoke("browser", "audit", "", opts || {}),
+      markdown: (opts = {}) => invoke("browser", "markdown", "", opts || {}),
     };
 
     const console = {

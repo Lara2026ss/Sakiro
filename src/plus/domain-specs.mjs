@@ -27,9 +27,9 @@ export const PLUS_DOMAIN_SPECS = [
     description:
       "Desktop automation (Velo .NET 10 headless: UIA+OCR, burst steps, capture, record), surgical file I/O & patching, Office/PDF/CSV docs, and window control.",
     starCapabilities: [
-      "velo.understand() / velo.fastDiff() — Zero-pixel UIA+OCR perception with @N refs & incremental diff",
-      "velo.run(steps) / velo.actAndWait(action) — Single-turn burst automation with verification",
-      "file_read, file_write, file_patch, file_tree, file_search + Office/PDF/CSV docs",
+      "velo.understand() / velo.fastDiff() / velo.waitText() — Zero-pixel UIA+OCR perception with @N refs & reactive waits",
+      "velo.{run,form,actUntil,clickAndType,smartOpen,safety,replay} — Skydive-class bursts, form fill & deterministic replay",
+      "file_read, file_write, file_patch, file_to_markdown, file_tree, file_search + Office/PDF/CSV docs",
     ],
     executeOneLiner: 'await velo.understand({ scope: "foreground", include_ocr: true })',
     hostDomains: ["Files", "Documents", "WindowControl"],
@@ -42,7 +42,7 @@ export const PLUS_DOMAIN_SPECS = [
       "Pre-warmed PowerShell (~25-80ms, UTF-8), shell-less execFile, async background jobs, multi-step pipelines, Git & project checks.",
     starCapabilities: [
       "sh(cmd, { cwd?, tail?, grep?, shell?: 'auto'|'cold' }) — Persistent pre-warmed PowerShell",
-      "sh.exec(bin, args) / sh.git(op, args) — Direct shell-less execFile",
+      "sh.exec(bin, args) / sh.git(op, args) / sh.batch(cmds) / sh.tail(path) — Shell-less speed",
       "bg(cmd) + jobs / stop — Async background job management",
       "git / check / pipeline — Fast repository & test verification in 1 call",
     ],
@@ -56,7 +56,7 @@ export const PLUS_DOMAIN_SPECS = [
     description:
       "Windows host vitals (CPU/RAM/disks/uptime), processes, services, clipboard, safe env, DPAPI vault, security policy & audit log integrity.",
     starCapabilities: [
-      "vitals / procs / kill — Live Windows diagnostics & process control",
+      "vitals / procs / kill / network_info — Live Windows diagnostics, Tailscale status & process control",
       "clip_get / clip_set / env — Clipboard & safe environment variables",
       "security / audit — Policy status, DPAPI vault & SHA-256 audit verification",
     ],
@@ -70,7 +70,7 @@ export const PLUS_DOMAIN_SPECS = [
     description:
       "Chrome DevTools-grade browser automation (zero Playwright/Puppeteer): DOM/Shadow DOM control, console, network, perf/Web Vitals, a11y tree, storage, device emulation, styles, wait_for, element_shot, one-shot audit, plus SSRF-safe HTTP & DNS.",
     starCapabilities: [
-      "launch -> open(url) -> dom() / click / fill / hover / scroll / press / wait_for",
+      "launch -> open(url) -> markdown() / dom() / click / fill / hover / scroll / press / wait_for",
       "console / network / perf / a11y / styles / storage / emulate — Full Chrome DevTools mode",
       "audit() — One-shot Web Vitals + A11y + Console + Network + SEO report",
       "shot / element_shot / fetch / probe / dns_resolve / hosts",

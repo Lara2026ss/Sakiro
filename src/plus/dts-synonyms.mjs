@@ -210,4 +210,20 @@ export const RUNTIME_HELPERS = [
     dts: "declare const plugins: Record<string, Record<string, (args?: Record<string, unknown>) => Promise<Envelope>>>;",
     example: 'const r = await plugins.MyPlugin.hello({ name: "Ada" });',
   },
+  {
+    domain: "Runtime",
+    action: "velo_skydive_helpers",
+    description: "Helpers reactivos tipo Skydive en execute/Runner.run: velo.waitText, velo.actUntil, velo.clickAndType, velo.form, velo.smartOpen, velo.safety, velo.replay.",
+    tags: ["velo", "skydive", "form", "fill_form", "waitText", "actUntil", "clickAndType", "smartOpen", "safety", "replay", "uipi"],
+    dts: "declare namespace velo { function waitText(text: string, opts?: any): Promise<any>; function actUntil(action: any, condition: any, opts?: any): Promise<any>; function clickAndType(target: string, text: string, opts?: any): Promise<any>; function form(fields: Array<{ target: string; value: string; clear?: boolean }>, opts?: any): Promise<any>; function smartOpen(appOrUrl: string, opts?: any): Promise<any>; function safety(op?: 'status'|'reset'|'uipi', opts?: any): Promise<any>; function replay(steps: any[], opts?: any): Promise<any>; }",
+    example: 'await velo.form([{ target: "Email", value: "a@b.com" }], { submit: true });',
+  },
+  {
+    domain: "Runtime",
+    action: "markdown_and_network_helpers",
+    description: "Extractores compactos LLM-ready y utilidades rápidas: files.toMarkdown, browser.markdown, sh.tail, sh.batch, sys.networkInfo, state.getOrSet.",
+    tags: ["markdown", "markitdown", "toMarkdown", "tail", "networkInfo", "tailscale", "getOrSet", "batch"],
+    dts: "files.toMarkdown(p: string, opts?: any): Promise<Envelope>; browser.markdown(opts?: any): Promise<Envelope>; sh.tail(p: string, opts?: any): Promise<Envelope>; sh.batch(cmds: string[], opts?: any): Promise<any[]>; sys.networkInfo(): Promise<Envelope>; state.getOrSet<T>(key: string, fn: () => Promise<T>): Promise<T>;",
+    example: 'const md = await files.toMarkdown("README.md"); const net = await sys.networkInfo();',
+  },
 ];

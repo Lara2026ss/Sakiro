@@ -220,6 +220,79 @@ export const VM_PREFIX_PART1 = `(function(__bridgeCall, __hostLog) {
       },
       safety: (op = "status", opts = {}) => invoke("desktop", "safety", "", { op: String(op || "status"), ...(opts || {}) }),
       replay: (steps = [], opts = {}) => invoke("desktop", "record", "", { op: "replay", steps: Array.isArray(steps) ? steps : [], ...(opts || {}) }),
+      waitText: async (text, opts = {}) => {
+        const needle = String(text || "").trim().toLowerCase();
+        if (!needle) return { ok: false, error: "waitText requiere texto no vacío." };
+        const o = opts && typeof opts === "object" ? opts : {};
+        const gone = Boolean(o.gone);
+        const timeoutMs = Math.max(200, Math.min(30_000, Number(o.timeout_ms || 5000)));
+        const pollMs = Math.max(60, Math.min(1000, Number(o.poll_ms || 150)));
+        const winFilter = o.hwnd ? { hwnd: o.hwnd } : (o.window_title ? { window_title: o.window_title } : {});
+        const deadline = Date.now() + timeoutMs;
+        let lastText = "";
+        while (Date.now() < deadline) {
+          const ocr = await invokeInternal("desktop", "ocr", "", { compact: true, include_text: true, ...winFilter }).catch(() => null);
+          lastText = String(ocr?.text || ocr?.data?.text || "");
+          const has = lastText.toLowerCase().includes(needle);
+          if ((!gone && has) || (gone && !has)) {
+            return { ok: true, matched: true, text, gone, elapsed_ms: timeoutMs - Math.max(0, deadline - Date.now()) };
+          }
+          await sleep(pollMs);
+        }
+        return { ok: false, matched: false, timeout: true, text, gone, sample: lastText.slice(0, 240) };
+      },
+      actUntil: async (action, condition = {}, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const actRes = typeof action === "function"
+          ? await action()
+          : await invoke("shortcut", "velo.run", "", { steps: Array.isArray(action) ? action : [action], ...(o.hwnd ? { hwnd: o.hwnd } : {}), ...(o.window_title ? { window_title: o.window_title } : {}) });
+        if (typeof condition === "string") {
+          const waitRes = await desktop.waitText(condition, o);
+          return { ok: Boolean(actRes?.ok !== false && waitRes?.ok), action: actRes, condition: waitRes };
+        }
+        if (condition && condition.text) {
+          const waitRes = await desktop.waitText(condition.text, { ...o, ...condition });
+          return { ok: Boolean(actRes?.ok !== false && waitRes?.ok), action: actRes, condition: waitRes };
+        }
+        return desktop.actAndWait(action, o);
+      },
+      clickAndType: async (target, text, opts = {}) => {
+        const o = opts && typeof opts === "object" ? opts : {};
+        const isRef = typeof target === "string" && target.startsWith("@");
+        const stepClick = isRef ? { verb: "click", ref: target } : { verb: "click", target: String(target) };
+        const steps = [stepClick, { verb: o.clear === false ? "type" : "fill", text: String(text ?? "") }];
+        if (o.enter) steps.push({ verb: "hotkey", keys: "ENTER" });
+        return invoke("shortcut", "velo.run", "", { steps, ...(o.hwnd ? { hwnd: o.hwnd } : {}), ...(o.window_title ? { window_title: o.window_title } : {}) });
+      },
+      form: async (fields = [], opts = {}) => {
+        const list = Array.isArray(fields) ? fields : [];
+        if (list.length === 0) return { ok: false, error: "form requiere array 'fields' [{ target, value }]." };
+        const o = opts && typeof opts === "object" ? opts : {};
+        const steps = [];
+        for (const f of list) {
+          if (!f || f.target === undefined) continue;
+          const isRef = typeof f.target === "string" && f.target.startsWith("@");
+          steps.push(isRef ? { verb: "click", ref: f.target } : { verb: "click", target: String(f.target) });
+          steps.push({ verb: f.clear === false ? "type" : "fill", text: String(f.value ?? "") });
+        }
+        if (o.submit) steps.push(typeof o.submit === "string" ? { verb: "click", target: o.submit } : { verb: "hotkey", keys: "ENTER" });
+        return invoke("shortcut", "velo.run", "", { steps, ...(o.hwnd ? { hwnd: o.hwnd } : {}), ...(o.window_title ? { window_title: o.window_title } : {}) });
+      },
+      smartOpen: async (appOrUrl, opts = {}) => {
+        const s = String(appOrUrl || "").trim();
+        if (!s) return { ok: false, error: "smartOpen requiere exe o URL." };
+        const o = opts && typeof opts === "object" ? opts : {};
+        if (s.toLowerCase().startsWith("http://") || s.toLowerCase().startsWith("https://")) {
+          const opened = await browser.open(s);
+          await sleep(Number(o.settle_ms || 400));
+          const md = await browser.markdown({ max_chars: 4000 }).catch(() => null);
+          return { ok: Boolean(opened?.ok !== false), kind: "url", opened, preview: md };
+        }
+        const launched = await desktop.launch(s, o);
+        await sleep(Number(o.settle_ms || 500));
+        const ui = await desktop.understand({ window_title: o.wait_title || s, max_elements: Number(o.max_elements || 30) }).catch(() => null);
+        return { ok: Boolean(launched?.ok !== false), kind: "app", launched, ui };
+      },
       see: (opts = {}) => invoke("desktop", "see", "", typeof opts === "string" ? { window_title: opts } : (opts || {})),
       pastePrompt: (opts = {}) => invoke("desktop", "pastePrompt", "", typeof opts === "string" ? { text: opts } : (opts || {})),
       typeInstant: (textOrOpts, opts = {}) => invoke("desktop", "typeInstant", "", typeof textOrOpts === "string" ? { text: textOrOpts, ...(opts || {}) } : (textOrOpts || {})),

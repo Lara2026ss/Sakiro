@@ -116,3 +116,36 @@
 | **.NET 10 / Windows SDK** | `Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages()` (puede retornar `null`, verificar `MaxImageDimension`); `Marshal.FinalReleaseComObject` en `finally` en orden inverso; `HttpListener` en modo loopback explícito (sin wildcards `+`/`*`, Microsoft recomienda Kestrel a futuro y límite de payload en código de usuario); `DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2`. | `2026-12-21` | Página canónica `uiauto-threading` no devuelta por búsqueda; patrón STA corroborado por Microsoft Learn Q&A y 3 implementaciones MCP de producción en GitHub. |
 | **Remotion Official Docs** | `file://` falla en navegador headless; `staticFile()` exige `public/` junto a `package.json`, barras `/` en Windows y sin doble encoding URI; pipeline SSR `bundle → selectComposition → renderMedia` + `openBrowser()`. | `2026-12-21` | Verificado en `remotion.dev/docs/{staticfile,ssr-node,miscellaneous/absolute-paths}`. |
 | **GitHub CLI (`gh`)** | `gh release list`, `gh release delete --cleanup-tag --yes` (limpiar también tag local con `git tag -d`), `gh repo edit --description/--add-topic`, `gh release create --title/--notes-file`. | `2026-12-21` | Acceso directo a `cli.github.com` restringido por política de navegación; flags verificados mediante snippets oficiales de `cli.github.com/manual/*` y `cli/cli`. |
+
+
+---
+
+## 5. Addendum v4.5 (2026-12-29) — Comparativa frente a Skydive, Cloudflare `@cloudflare/codemode` y Ecosistema MCP Actual
+
+### Repos adicionales verificados en esta ronda
+- **OpenAI Skydive** (control en tiempo real, interrupción por mouse/teclado/doble `ESC`, steering en vivo)
+- **Cloudflare `@cloudflare/codemode` / `cloudflare/agents`** (`codeMcpServer`, `search` + `execute` en isolate)
+- **`sandraschi/windows-computer-use-mcp`** (`fill_form` en lote, VDD, portmanteau tools)
+- **`efaz1401/computer-use-mcp`** / **`mdrzn/windows-computer-use-mcp`** (UIA + captura ocluida + batching)
+- **`cooolie/windows-computer-use-mcp`** (preflight UIPI + refs seguras)
+- **`mukul975/mcp-windows-automation`** (80+ acciones Windows)
+- **`mario-andreschak/mcp-windows-desktop-automation`** (AutoIt wrapper)
+- **`punkpeye/awesome-mcp-servers`**, **`mcp-use/mcp-use`**, **`executeautomation/mcp-playwright`**
+- **`browserbase/mcp-server-browserbase`** (Stagehand), **`co-browser/browser-use-mcp-server`**, **`Operative-Sh/web-eval-agent`**
+- **`ast-grep/ast-grep-mcp`**, **`mcollina/mcp-ripgrep`**, **`search-code-mcp`**
+- **`ratiofu/mcp-puppeteer`**, **`merajmehrabi/puppeteer-mcp-server`**, **`firecrawl/firecrawl`** (`markdown` extraction)
+
+### Mejoras concretas implementadas en Sakiro v4.5
+1. **Cloudflare Code Mode v4 (`src/plus/code-mode/` + `src/plus/kernel/tool-schemas.mjs`):**
+   - Esquema `cloudflare` de 2 herramientas (`search`, `execute`) actualizado para anunciar las capacidades reales (`sakiro.*`, `velo.{form,actUntil,waitText,smartOpen,safety,replay}`, `files.toMarkdown`, `browser.markdown`, `sh.{tail,batch}`, `sys.networkInfo`, `state.getOrSet`) manteniendo ~210–250 tokens (`>= 78 %` menos que `full`).
+   - Truncado compacto explícito (`truncated: true`, `output_chars`, `hint`).
+   - Memoización por sesión con `state.getOrSet(key, fn)` y ejecución paralela/secuencial de comandos con `sh.batch(cmds, { parallel? })`.
+2. **Velo Skydive-class (`src/plus/code-mode/facades-part1.mjs`):**
+   - `velo.waitText(text, opts)` — espera reactiva basada en OCR sin `sleep()` ciegos.
+   - `velo.actUntil(action, condition, opts)` — ejecuta acción + verifica condición de texto o cambio visual en 1 llamada MCP.
+   - `velo.clickAndType(target, text, opts)` — foco + clic + `fill`/`type` + `enter` opcional en 1 ráfaga.
+   - `velo.form(fields, opts)` — llenado de formularios multi-campo en lote (estilo `windows-computer-use-mcp`).
+   - `velo.smartOpen(appOrUrl, opts)` — abre app (devuelve refs `@1..@N`) o URL (devuelve Markdown limpio vía CDP).
+3. **Extracción compacta y red (`src/plus/simple-actions.mjs`):**
+   - `Workspace.file_to_markdown`, `Browser.markdown`, `Shell.tail_file` y `Machine.network_info` (con estado vivo de Tailscale), más `Workspace.velo_safety` y `velo_record` `op: "replay"`.
+4. **Higiene:** 4 dominios host muertos eliminados (`LinkedIn`, `Orbit`, `Shortcuts`, `Workflows`; ~1,292 LOC menos), `Sakiro Remote Terminal TUI` nativa conectada directo a Tailscale (sin dashboard web).

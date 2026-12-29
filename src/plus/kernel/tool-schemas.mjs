@@ -34,7 +34,7 @@ export function buildToolsList(kernel, options = {}) {
     return [
       {
         name: "search",
-        description: "Search actions across all 6 Sakiro domains (Workspace, Shell, Machine, Browser, Runner, Guide) and return compact .d.ts signatures.",
+        description: "Search 163+ actions across Sakiro's 6 domains (Workspace, Shell, Machine, Browser, Runner, Guide) and return compact .d.ts signatures.",
         inputSchema: {
           type: "object",
           properties: {
@@ -47,7 +47,7 @@ export function buildToolsList(kernel, options = {}) {
       },
       {
         name: "execute",
-        description: "Run multi-step async JS in sandboxed node:vm with velo.*, sh(), files.*, docs.*, browser.*, sys.*, web.*, parallel(), batch(), state.*, jobs.*.",
+        description: "Sandboxed async JS (node:vm): sakiro.*, velo.{understand,run,form,actUntil,waitText,smartOpen,safety,replay}, sh/tail/batch, files.{patch,toMarkdown}, browser.markdown, sys.networkInfo, parallel(), state.getOrSet().",
         inputSchema: {
           type: "object",
           required: ["code"],
