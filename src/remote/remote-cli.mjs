@@ -354,6 +354,7 @@ async function main() {
           avgLatencyMs,
           abortedStreams: gw.stats.abortedStreams || 0,
           expiredSessions: gw.stats.expiredSessions || 0,
+          blockedProbes: gw.stats.blockedProbes || 0,
         },
       };
     },

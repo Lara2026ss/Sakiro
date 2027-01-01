@@ -86,9 +86,11 @@ export class RemoteGateway {
       callsByTool: {},
       abortedStreams: 0,
       expiredSessions: 0,
+      blockedProbes: 0,
       lastDisconnectAt: 0,
       lastDisconnectReason: "",
     };
+    this._seenExpiredSids = new Set();
   }
 
   getPublicBaseUrl() {
@@ -137,6 +139,19 @@ export class RemoteGateway {
         const pth = String(req.url || "").split("?")[0];
         res.once("finish", () => {
           if (pth === "/ui" || pth.startsWith("/admin/")) return;
+          const isSakiroPath =
+            pth === "/" ||
+            pth === "/mcp" ||
+            pth === "/health" ||
+            pth === "/authorize" ||
+            pth === "/token" ||
+            pth === "/register" ||
+            pth === "/pin" ||
+            pth.startsWith("/.well-known/") ||
+            pth.startsWith("/oauth/") ||
+            pth.startsWith("/stream/");
+          // Suppress internet scanner 404 probe noise (e.g. /js/raif_ch.js, /licensor.js) from LIVE ACTIVITY
+          if (!isSakiroPath && res.statusCode === 404) return;
           const ua = String(req.headers["user-agent"] || "-").slice(0, 40);
           const rpc = req.headers["mcp-session-id"] ? " sid" : "";
           this.onLog?.(`${new Date().toLocaleTimeString()} ${req.method} ${pth} -> ${res.statusCode} (${Date.now() - t0}ms)${rpc} [${ua}]`);
@@ -553,7 +568,8 @@ export class RemoteGateway {
       return this._handleMcp(req, res);
     }
 
-    sendJson(res, 404, { ok: false, error: `Not found: ${method} ${pathname}` });
+    this.stats.blockedProbes = (this.stats.blockedProbes || 0) + 1;
+    sendJson(res, 404, { ok: false, error: "Not found" });
   }
 
   async _handleMcp(req, res) {

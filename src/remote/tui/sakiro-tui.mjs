@@ -104,7 +104,7 @@ export function renderSakiroTuiFrame(snapshot = {}, { plain = false, color = tru
     row("Tailnet", tsNode),
     row("Tunnel", `${paint(tunnelColor + ANSI.bold, tunnelState)} (${snapshot.tunnelProvider || "none"}) · reconnects=${snapshot.tunnelReconnectCount || 0} · SSE=25s`),
     row("Sessions", `${snapshot.activeSessions || 0} / 64 LRU (4h TTL) · OAuth PIN: ${paint(ANSI.white + ANSI.bold, pinText)}`),
-    row("Metrics", `calls=${stats.callsTotal || 0} · avg=${stats.avgLatencyMs || 0}ms · err=${stats.callsError || 0} · aborted=${stats.abortedStreams || 0} · exp404=${stats.expiredSessions || 0}`),
+    row("Metrics", `calls=${stats.callsTotal || 0} · avg=${stats.avgLatencyMs || 0}ms · err=${stats.callsError || 0} · aborted=${stats.abortedStreams || 0} · exp404=${stats.expiredSessions || 0} · probes=${stats.blockedProbes || 0}`),
     lineMid,
     secTitle("TOOLS & BRIDGES"),
     row("Core (6)", "Workspace · Shell · Machine · Browser · Runner · Guide"),

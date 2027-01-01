@@ -88,6 +88,7 @@ export function buildAdminStatus(gw) {
         recentLatencies: gw.stats.recentLatencies.slice(-8),
         abortedStreams: gw.stats.abortedStreams || 0,
         expiredSessions: gw.stats.expiredSessions || 0,
+        blockedProbes: gw.stats.blockedProbes || 0,
         lastDisconnectAt: gw.stats.lastDisconnectAt || 0,
         lastDisconnectReason: gw.stats.lastDisconnectReason || "",
       },
@@ -142,10 +143,13 @@ export async function handleMcpRoute(gw, req, res) {
     let sseKeepAlive = null;
     const onAborted = () => {
       clientAborted = true;
-      gw.stats.abortedStreams = (gw.stats.abortedStreams || 0) + 1;
-      gw.stats.lastDisconnectAt = Date.now();
-      gw.stats.lastDisconnectReason = `client_aborted_${req.method}`;
-      gw.onLog?.(`[mcp] Client aborted ${req.method} /mcp (sid=${shortSid})`);
+      // Only log/count POST /mcp aborts as disruptive; GET SSE stream rotation is normal on mobile/Google clients
+      if (req.method !== "GET") {
+        gw.stats.abortedStreams = (gw.stats.abortedStreams || 0) + 1;
+        gw.stats.lastDisconnectAt = Date.now();
+        gw.stats.lastDisconnectReason = `client_aborted_${req.method}`;
+        gw.onLog?.(`[mcp] Client aborted ${req.method} /mcp (sid=${shortSid})`);
+      }
     };
     const onClose = () => {
       if (sseKeepAlive) {
@@ -335,7 +339,12 @@ export async function handleMcpRoute(gw, req, res) {
         gw.stats.expiredSessions = (gw.stats.expiredSessions || 0) + 1;
         gw.stats.lastDisconnectAt = Date.now();
         gw.stats.lastDisconnectReason = `expired_session_${shortSid}`;
-        gw.onLog?.(`[mcp] Expired or unknown session ${req.method} /mcp (sid=${shortSid})`);
+        if (!gw._seenExpiredSids) gw._seenExpiredSids = new Set();
+        if (!gw._seenExpiredSids.has(sessionId)) {
+          if (gw._seenExpiredSids.size >= 200) gw._seenExpiredSids.clear();
+          gw._seenExpiredSids.add(sessionId);
+          gw.onLog?.(`[mcp] Expired or unknown session ${req.method} /mcp (sid=${shortSid})`);
+        }
       }
       return sendJson(res, sessionId ? 404 : 400, {
         jsonrpc: "2.0",
