@@ -49,22 +49,64 @@ internal static class WindowsOcrEngine
 
     public static bool IsBitmapBlankOrBlack(SD.Bitmap bmp)
     {
-        if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0) return true;
-        int stepX = Math.Max(1, bmp.Width / 14);
-        int stepY = Math.Max(1, bmp.Height / 14);
-        int nonBlack = 0;
-        for (int y = stepY; y < bmp.Height - stepY; y += stepY)
+        return SakiroVelo.Capture.ScreenCaptureEngine.IsBitmapBlankOrFlat(bmp);
+    }
+
+    /// <summary>
+    /// Fast LockBits contrast/invert preprocessing for dark-mode UIs (Roblox Studio, Moon Animator, Blender).
+    /// Returns a new bitmap suitable for Windows.Media.Ocr without mutating the input.
+    /// </summary>
+    public static SD.Bitmap PreprocessDarkModeForOcr(SD.Bitmap src)
+    {
+        if (src == null || src.Width <= 0 || src.Height <= 0) return src;
+        var outBmp = new SD.Bitmap(src.Width, src.Height, SDI.PixelFormat.Format32bppArgb);
+        var rect = new SD.Rectangle(0, 0, src.Width, src.Height);
+        SDI.BitmapData sData = null;
+        SDI.BitmapData dData = null;
+        try
         {
-            for (int x = stepX; x < bmp.Width - stepX; x += stepX)
+            sData = src.LockBits(rect, SDI.ImageLockMode.ReadOnly, SDI.PixelFormat.Format32bppArgb);
+            dData = outBmp.LockBits(rect, SDI.ImageLockMode.WriteOnly, SDI.PixelFormat.Format32bppArgb);
+            int bytes = Math.Abs(sData.Stride) * src.Height;
+            byte[] buf = new byte[bytes];
+            Marshal.Copy(sData.Scan0, buf, 0, bytes);
+
+            double lumSum = 0;
+            int samples = 0;
+            for (int i = 0; i < bytes; i += 64)
             {
-                var px = bmp.GetPixel(x, y);
-                if (px.A > 10 && (px.R > 6 || px.G > 6 || px.B > 6))
-                {
-                    if (++nonBlack >= 4) return false;
-                }
+                lumSum += 0.299 * buf[i + 2] + 0.587 * buf[i + 1] + 0.114 * buf[i];
+                samples++;
             }
+            bool isDark = samples > 0 && (lumSum / samples) < 105.0;
+
+            for (int i = 0; i < bytes; i += 4)
+            {
+                int b = buf[i];
+                int g = buf[i + 1];
+                int r = buf[i + 2];
+                int lum = (int)(0.299 * r + 0.587 * g + 0.114 * b);
+                if (isDark) lum = 255 - lum;
+                // Mild S-curve contrast stretch for crisp dark-UI labels
+                int c = Math.Clamp((int)((lum - 128) * 1.35 + 128), 0, 255);
+                buf[i] = (byte)c;
+                buf[i + 1] = (byte)c;
+                buf[i + 2] = (byte)c;
+                buf[i + 3] = 255;
+            }
+            Marshal.Copy(buf, 0, dData.Scan0, bytes);
+            return outBmp;
         }
-        return true;
+        catch
+        {
+            outBmp.Dispose();
+            return (SD.Bitmap)src.Clone();
+        }
+        finally
+        {
+            if (sData != null) try { src.UnlockBits(sData); } catch { }
+            if (dData != null) try { outBmp.UnlockBits(dData); } catch { }
+        }
     }
 
     public static SD.Bitmap CaptureWindowBitmap(IntPtr hwnd, out Win32.RECT rect, out string captureMode, string reqCaptureMode = "auto")

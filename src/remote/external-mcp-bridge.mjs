@@ -16,9 +16,21 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { getRemotePolicy, RemotePolicy } from "./remote-policy.mjs";
+import {
+  ROBLOX_HIGH_LEVEL_ACTIONS,
+  isReadonlyRobloxAction,
+  runRobloxHighLevelAction,
+} from "./bridges/roblox-actions.mjs";
+import {
+  BLENDER_HIGH_LEVEL_ACTIONS,
+  isReadonlyBlenderAction,
+  runBlenderHighLevelAction,
+} from "./bridges/blender-actions.mjs";
 
 const CONNECT_TIMEOUT_MS = 20_000;
 const CALL_TIMEOUT_MS = 120_000;
+const WATCHDOG_INTERVAL_MS = 30_000;
+const BACKOFF_SCHEDULE_MS = [2000, 5000, 10_000, 20_000, 30_000];
 
 const READONLY_TOOL_PREFIXES = [
   "get_",
@@ -84,7 +96,8 @@ export function resolveRobloxMcpCommand() {
 }
 
 export function resolveBlenderMcpCommand() {
-  const host = process.env.BLENDER_MCP_HOST || "127.0.0.1";
+  const rawHost = String(process.env.BLENDER_MCP_HOST || "127.0.0.1").trim();
+  const host = rawHost === "localhost" || rawHost === "::1" || rawHost === "[::1]" ? "127.0.0.1" : rawHost;
   const port = process.env.BLENDER_MCP_PORT || "9876";
   const baseEnv = {
     BLENDER_MCP_HOST: host,
@@ -139,18 +152,18 @@ export const EXTERNAL_BRIDGE_TOOLS = Object.freeze([
   {
     name: "RobloxStudio",
     description:
-      "Remote bridge to official Roblox Studio MCP (StudioMCP.exe). Edit places, run Luau (`execute_luau` / `exec_luau`), inspect/edit scripts (`script_read`, `multi_edit`, `script_search`), search/inspect instances (`search_game_tree`, `inspect_instance`), capture screenshots (`screen_capture`), playtest (`start_stop_play`), and more. Pass `action: 'list_tools'` to inspect all native tools or call any native tool name directly as `action`.",
+      "Remote bridge to official Roblox Studio MCP (StudioMCP.exe, 50 native tools) + Sakiro high-level suite: R6/R15 KeyframeSequence (`anim_create_sequence` w/ exact Motor6D conversion & markers), `anim_spawn_dummy`, `anim_publish_guide`, `qa_playtest_run` (WASD/Shift/Space + filtered console + capture), `asset_insert_safe` (ChangeHistoryService), plus `health`, `status`, `list_tools`, `reconnect`, `exec_luau`.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
           description:
-            "Meta action ('status' | 'list_tools' | 'reconnect' | 'call' | 'exec_luau') or any native Roblox Studio MCP tool name (e.g. 'get_studio_state', 'execute_luau', 'search_game_tree', 'multi_edit', 'screen_capture', 'start_stop_play').",
+            "Meta ('status' | 'health' | 'list_tools' | 'reconnect' | 'reconnect_all' | 'call' | 'exec_luau'), suite ('anim_create_sequence' | 'anim_spawn_dummy' | 'anim_publish_guide' | 'qa_playtest_run' | 'asset_insert_safe'), or any native StudioMCP tool name.",
         },
         tool: { type: "string", description: "Upstream tool name when action='call'." },
         code: { type: "string", description: "Luau code shortcut when action='exec_luau' or 'execute_luau'." },
-        args: { type: "object", description: "Arguments passed to the native Roblox Studio MCP tool." },
+        args: { type: "object", description: "Arguments passed to the native or high-level action." },
       },
       required: ["action"],
     },
@@ -158,19 +171,19 @@ export const EXTERNAL_BRIDGE_TOOLS = Object.freeze([
   {
     name: "Blender",
     description:
-      "Remote bridge to official Blender Lab MCP plugin (Python bpy/bmesh + scene inspection + viewport renders). Run Python directly via `action: 'exec_python'` (with `code`, or `blend_file_path` for headless CLI), inspect objects (`get_objects_summary`, `get_object_detail_summary`), capture screenshots (`get_screenshot_of_window_as_image`), render (`render_viewport_to_path`), or call any native Blender MCP tool directly as `action`. Pass `action: 'list_tools'` to see all tools.",
+      "Remote bridge to official Blender Lab MCP plugin (127.0.0.1:9876, 26 native tools) + Sakiro high-level 5.x suite: async `blender -b` jobs (`job_start`, `job_status`, `job_cancel`), `rig_keyframe_action` (Slotted Actions 5.x), `bake_pbr_maps` (Color/Normal OpenGL/Roughness), `export_roblox` (.fbx/.glb 1u=1stud -Y manifest+SHA-256), `capture_multiview`, plus `health`, `status`, `list_tools`, `reconnect`, `exec_python`.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
           description:
-            "Meta action ('status' | 'list_tools' | 'reconnect' | 'call' | 'exec_python') or any native Blender MCP tool name (e.g. 'execute_blender_code', 'execute_blender_code_for_cli', 'get_objects_summary', 'get_screenshot_of_window_as_image', 'render_viewport_to_path').",
+            "Meta ('status' | 'health' | 'list_tools' | 'reconnect' | 'reconnect_all' | 'call' | 'exec_python'), suite ('job_start' | 'job_status' | 'job_cancel' | 'rig_keyframe_action' | 'bake_pbr_maps' | 'export_roblox' | 'capture_multiview'), or any native Blender MCP tool name.",
         },
         tool: { type: "string", description: "Upstream tool name when action='call'." },
-        code: { type: "string", description: "Python bpy/bmesh code when action='exec_python' or 'execute_blender_code'." },
-        blend_file_path: { type: "string", description: "Optional .blend path to run via execute_blender_code_for_cli." },
-        args: { type: "object", description: "Arguments passed to the native Blender MCP tool." },
+        code: { type: "string", description: "Python bpy/bmesh code when action='exec_python' or 'job_start'." },
+        blend_file_path: { type: "string", description: "Optional .blend path to run via execute_blender_code_for_cli or job_start." },
+        args: { type: "object", description: "Arguments passed to the native or high-level action." },
       },
       required: ["action"],
     },
@@ -191,8 +204,60 @@ export class ExternalMcpBridge {
       RobloxStudio: options.resolveRoblox || resolveRobloxMcpCommand,
       Blender: options.resolveBlender || resolveBlenderMcpCommand,
     };
-    this._clients = new Map(); // name -> { client, transport, tools, connectedAt }
+    this._clients = new Map(); // name -> { client, transport, tools, connectedAt, lastLatencyMs }
     this._connecting = new Map(); // name -> Promise
+    this._backoffAttempts = new Map(); // name -> number
+    this._retryTimers = new Map(); // name -> Timeout
+    this._stopped = false;
+    this._watchdogTimer = null;
+    if (options.enableWatchdog) {
+      this.startWatchdog(options.watchdogIntervalMs || WATCHDOG_INTERVAL_MS);
+    }
+  }
+
+  startWatchdog(intervalMs = WATCHDOG_INTERVAL_MS) {
+    if (this._watchdogTimer) return;
+    this._stopped = false;
+    this._watchdogTimer = setInterval(() => {
+      if (this._stopped) return;
+      for (const name of [...this._clients.keys()]) {
+        const entry = this._clients.get(name);
+        if (!entry) continue;
+        const t0 = Date.now();
+        entry.client.listTools().then(
+          (res) => {
+            entry.lastLatencyMs = Date.now() - t0;
+            if (Array.isArray(res?.tools)) entry.tools = res.tools;
+            this._backoffAttempts.set(name, 0);
+          },
+          () => {
+            this.onLog?.(`[bridge:${name}] watchdog heartbeat failed, scheduling reconnect`);
+            this.close(name).catch(() => {});
+            this._scheduleReconnect(name);
+          }
+        );
+      }
+    }, Math.max(5000, Number(intervalMs) || WATCHDOG_INTERVAL_MS));
+    this._watchdogTimer.unref?.();
+  }
+
+  _scheduleReconnect(name) {
+    if (this._stopped || this._retryTimers.has(name)) return;
+    const attempt = this._backoffAttempts.get(name) || 0;
+    const delay = BACKOFF_SCHEDULE_MS[Math.min(attempt, BACKOFF_SCHEDULE_MS.length - 1)];
+    this._backoffAttempts.set(name, attempt + 1);
+    const t = setTimeout(async () => {
+      this._retryTimers.delete(name);
+      if (this._stopped) return;
+      try {
+        await this._ensureConnected(name);
+        this._backoffAttempts.set(name, 0);
+      } catch {
+        this._scheduleReconnect(name);
+      }
+    }, delay);
+    t.unref?.();
+    this._retryTimers.set(name, t);
   }
 
   getToolDefinitions() {
@@ -214,9 +279,32 @@ export class ExternalMcpBridge {
       available: Boolean(spec.available),
       connected: Boolean(entry),
       tools_count: entry?.tools?.length || 0,
+      last_latency_ms: entry?.lastLatencyMs ?? null,
+      reconnect_attempt: this._backoffAttempts.get(name) || 0,
       ...(spec.reason ? { reason: spec.reason } : {}),
-      ...(name === "Blender" ? { host: spec.env?.BLENDER_MCP_HOST || "127.0.0.1", port: Number(spec.env?.BLENDER_MCP_PORT || 9876) } : {}),
+      ...(name === "Blender" ? { host: "127.0.0.1", port: Number(spec.env?.BLENDER_MCP_PORT || 9876) } : {}),
     };
+  }
+
+  async getHealth(name) {
+    const t0 = Date.now();
+    const base = this.getStatus(name);
+    if (!base.available) return { ...base, healthy: false, latency_ms: Date.now() - t0 };
+    try {
+      const entry = await this._ensureConnected(name);
+      const t1 = Date.now();
+      const listRes = await entry.client.listTools();
+      entry.lastLatencyMs = Date.now() - t1;
+      if (Array.isArray(listRes?.tools)) entry.tools = listRes.tools;
+      return { ...this.getStatus(name), healthy: true, latency_ms: entry.lastLatencyMs };
+    } catch (err) {
+      return {
+        ...this.getStatus(name),
+        healthy: false,
+        latency_ms: Date.now() - t0,
+        error: err?.message || String(err),
+      };
+    }
   }
 
   getAllStatus() {
@@ -250,6 +338,7 @@ export class ExternalMcpBridge {
         if (this._clients.get(name)?.transport === transport) {
           this._clients.delete(name);
           this.onLog?.(`[bridge:${name}] STDIO transport closed`);
+          if (!this._stopped) this._scheduleReconnect(name);
         }
       };
       transport.onerror = (err) => {
@@ -262,11 +351,13 @@ export class ExternalMcpBridge {
       connectTimer.unref?.();
 
       try {
+        const t0 = Date.now();
         await client.connect(transport);
         const listRes = await client.listTools();
         const tools = Array.isArray(listRes?.tools) ? listRes.tools : [];
-        const entry = { client, transport, tools, connectedAt: Date.now() };
+        const entry = { client, transport, tools, connectedAt: Date.now(), lastLatencyMs: Date.now() - t0 };
         this._clients.set(name, entry);
+        this._backoffAttempts.set(name, 0);
         this.onLog?.(`[bridge:${name}] connected (${tools.length} tools)`);
         return entry;
       } catch (err) {
@@ -292,6 +383,13 @@ export class ExternalMcpBridge {
   }
 
   async closeAll() {
+    this._stopped = true;
+    if (this._watchdogTimer) {
+      clearInterval(this._watchdogTimer);
+      this._watchdogTimer = null;
+    }
+    for (const [, t] of this._retryTimers.entries()) clearTimeout(t);
+    this._retryTimers.clear();
     await Promise.all([...this._clients.keys()].map((k) => this.close(k)));
   }
 
@@ -310,6 +408,84 @@ export class ExternalMcpBridge {
 
     if (action === "status") {
       return jsonMcpResult(this.getStatus(bridgeName));
+    }
+
+    if (action === "health") {
+      const [roblox, blender] = await Promise.all([this.getHealth("RobloxStudio"), this.getHealth("Blender")]);
+      return jsonMcpResult({
+        ok: true,
+        bridge: bridgeName,
+        ipv4_enforced: true,
+        bridges: { RobloxStudio: roblox, Blender: blender },
+      });
+    }
+
+    if (action === "reconnect_all") {
+      const out = {};
+      for (const n of ["RobloxStudio", "Blender"]) {
+        await this.close(n);
+        try {
+          const e = await this._ensureConnected(n);
+          out[n] = { ok: true, tools_count: e.tools.length };
+        } catch (err) {
+          out[n] = { ok: false, error: err?.message || String(err) };
+        }
+      }
+      return jsonMcpResult({ ok: true, bridges: out });
+    }
+
+    const { action: _a, tool: _t, args: nestedArgs, ...inlineRest } = rawArgs || {};
+    const mergedArgs = {
+      ...inlineRest,
+      ...(nestedArgs && typeof nestedArgs === "object" && !Array.isArray(nestedArgs) ? nestedArgs : {}),
+    };
+
+    const callNative = async (toolName, toolArgs = {}) => {
+      const entry = await this._ensureConnected(bridgeName);
+      const t0 = Date.now();
+      const result = await entry.client.callTool(
+        { name: toolName, arguments: toolArgs },
+        undefined,
+        { timeout: CALL_TIMEOUT_MS, ...(signal ? { signal } : {}) }
+      );
+      entry.lastLatencyMs = Date.now() - t0;
+      if (result && Array.isArray(result.content) && result.content.length > 0) {
+        return { ...(result.isError ? { isError: true } : {}), content: result.content };
+      }
+      return jsonMcpResult({ ok: true, bridge: bridgeName, tool: toolName, result });
+    };
+
+    // Sakiro high-level suites for RobloxStudio & Blender
+    if (bridgeName === "RobloxStudio" && ROBLOX_HIGH_LEVEL_ACTIONS.has(action)) {
+      if (policy === RemotePolicy.READONLY && !isReadonlyRobloxAction(action)) {
+        return jsonMcpResult({
+          ok: false,
+          bridge: bridgeName,
+          tool: action,
+          error: { code: "REMOTE_READONLY_BLOCKED", message: `Política remota 'readonly' bloquea '${bridgeName}.${action}'.` },
+        }, true);
+      }
+      try {
+        return await runRobloxHighLevelAction(action, mergedArgs, callNative, jsonMcpResult);
+      } catch (err) {
+        return jsonMcpResult({ ok: false, bridge: bridgeName, tool: action, error: { code: "BRIDGE_CALL_FAILED", message: err?.message || String(err) } }, true);
+      }
+    }
+
+    if (bridgeName === "Blender" && BLENDER_HIGH_LEVEL_ACTIONS.has(action)) {
+      if (policy === RemotePolicy.READONLY && !isReadonlyBlenderAction(action)) {
+        return jsonMcpResult({
+          ok: false,
+          bridge: bridgeName,
+          tool: action,
+          error: { code: "REMOTE_READONLY_BLOCKED", message: `Política remota 'readonly' bloquea '${bridgeName}.${action}'.` },
+        }, true);
+      }
+      try {
+        return await runBlenderHighLevelAction(action, mergedArgs, callNative, jsonMcpResult);
+      } catch (err) {
+        return jsonMcpResult({ ok: false, bridge: bridgeName, tool: action, error: { code: "BRIDGE_CALL_FAILED", message: err?.message || String(err) } }, true);
+      }
     }
 
     if (action === "reconnect") {
@@ -355,11 +531,7 @@ export class ExternalMcpBridge {
 
     // Resolve target upstream tool name and arguments
     let upstreamTool = action === "call" ? String(rawArgs?.tool || "").trim() : action;
-    const { action: _a, tool: _t, args: nestedArgs, ...inlineRest } = rawArgs || {};
-    let upstreamArgs = {
-      ...inlineRest,
-      ...(nestedArgs && typeof nestedArgs === "object" && !Array.isArray(nestedArgs) ? nestedArgs : {}),
-    };
+    let upstreamArgs = { ...mergedArgs };
 
     // Ergonomic shortcuts for Blender Python & Roblox Luau
     if (bridgeName === "Blender" && (action === "exec_python" || action === "python" || action === "run_python")) {

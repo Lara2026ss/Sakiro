@@ -64,7 +64,7 @@ export class RemoteGateway {
         ? options.externalBridge
         : options.enableExternalBridges === false || process.env.SAKIRO_REMOTE_EXTERNAL_MCPS === "0"
           ? null
-          : new ExternalMcpBridge({ onLog: this.onLog });
+          : new ExternalMcpBridge({ onLog: this.onLog, enableWatchdog: true });
     this.server = null;
     this._sweepTimer = null;
     this.startedAt = Date.now();
@@ -365,7 +365,7 @@ export class RemoteGateway {
         if (!this._isValidAdminRequest(req)) {
           return sendJson(res, 403, {
             ok: false,
-            error: "FORBIDDEN_ADMIN_CSRF: Se requiere X-Zulvako-Admin-Token válido y Origin local.",
+            error: "FORBIDDEN_ADMIN_CSRF: Se requiere X-Sakiro-Admin-Token válido y Origin local.",
           });
         }
         if (pathname === "/admin/status" && method === "GET") {

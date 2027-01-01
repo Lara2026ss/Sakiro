@@ -123,14 +123,14 @@ export async function handleMcpRoute(gw, req, res) {
         res,
         401,
         { error: "unauthorized", error_description: "Bearer token requerido o inválido." },
-        { "WWW-Authenticate": `Bearer realm="zulvako", resource_metadata="${resourceMetadata}"` }
+        { "WWW-Authenticate": `Bearer realm="sakiro", resource_metadata="${resourceMetadata}"` }
       );
     }
 
     if (gw.paused) {
       return sendJson(res, 503, {
         error: "remote_paused",
-        error_description: "El conector remoto de Zulvako está pausado por el kill-switch local.",
+        error_description: "El conector remoto de Sakiro está pausado por el kill-switch local.",
       });
     }
 

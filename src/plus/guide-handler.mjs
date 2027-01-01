@@ -36,6 +36,8 @@ const V7_TOPICS = {
   shell: { domain: "Shell", action: "exec", description: "Pre-warmed persistent PowerShell session (~25-80ms, UTF-8, cwd isolation, shell:'cold' escape)." },
   machine: { domain: "Machine", action: "vitals", description: "Windows host vitals, processes, services, clipboard, safe env, DPAPI vault & security policy." },
   browser: { domain: "Browser", action: "status", description: "Isolated Chrome/Edge CDP automation + SSRF-guarded HTTP fetch & connectivity probe." },
+  robloxstudio: { domain: "RobloxStudio", action: "health", description: "Remote bridge to StudioMCP.exe (50 native tools) + Sakiro high-level suite: anim_create_sequence (R6/R15 Motor6D conversion + markers), anim_spawn_dummy, anim_publish_guide, qa_playtest_run, asset_insert_safe." },
+  blender: { domain: "Blender", action: "health", description: "Remote bridge to Blender Lab MCP (127.0.0.1:9876, 26 native tools) + Sakiro 5.x suite: job_start/job_status/job_cancel (blender -b), rig_keyframe_action (Slotted Actions 5.x), bake_pbr_maps, export_roblox (manifest+SHA-256), capture_multiview." },
   plugins: { domain: "Guide", action: "plugins", description: "Hot-reloadable ESM user plugins integrated with _runWithSecurity and .d.ts catalog." },
 };
 
